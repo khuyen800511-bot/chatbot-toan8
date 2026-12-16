@@ -9,7 +9,9 @@ window.AppState = {
   topicSearch: '',
   geminiKey: localStorage.getItem('math8_gemini_key') || '',
   diagnosticSession: null,
-  practiceQuestion: null
+  practiceQuestion: null,
+  pendingAttachment: null,
+  cameraStream: null
 };
 
 const els = {
@@ -38,6 +40,19 @@ const els = {
   chatStream: document.getElementById('chatStream'),
   chatForm: document.getElementById('chatForm'),
   chatInput: document.getElementById('chatInput'),
+  imageUploadInput: document.getElementById('imageUploadInput'),
+  cameraFallbackInput: document.getElementById('cameraFallbackInput'),
+  btnUploadImage: document.getElementById('btnUploadImage'),
+  btnCaptureCamera: document.getElementById('btnCaptureCamera'),
+  attachmentPreview: document.getElementById('attachmentPreview'),
+  attachmentThumb: document.getElementById('attachmentThumb'),
+  attachmentName: document.getElementById('attachmentName'),
+  btnRemoveAttachment: document.getElementById('btnRemoveAttachment'),
+  cameraModal: document.getElementById('cameraModal'),
+  cameraVideo: document.getElementById('cameraVideo'),
+  closeCameraModal: document.getElementById('closeCameraModal'),
+  btnSwitchToFile: document.getElementById('btnSwitchToFile'),
+  btnSnapPhoto: document.getElementById('btnSnapPhoto'),
   roadmapStatusBadge: document.getElementById('roadmapStatusBadge'),
   roadmapList: document.getElementById('roadmapList'),
   studentErrorsBox: document.getElementById('studentErrorsBox'),
@@ -679,23 +694,146 @@ function buildQuestionCard({ badgeText, progressPct = 0, question, submitLabel, 
   return card;
 }
 
+// ==================== IMAGE ATTACHMENT & CAMERA ====================
+function clearAttachment() {
+  window.AppState.pendingAttachment = null;
+  els.attachmentPreview.classList.add('hidden');
+  els.attachmentThumb.src = '';
+  els.imageUploadInput.value = '';
+  els.cameraFallbackInput.value = '';
+}
+
+function setAttachment({ dataUrl, base64, mime, name }) {
+  window.AppState.pendingAttachment = { dataUrl, base64, mime, name };
+  els.attachmentThumb.src = dataUrl;
+  els.attachmentName.textContent = name || 'Ảnh bài làm của em';
+  els.attachmentPreview.classList.remove('hidden');
+}
+
+function compressImageBlob(fileOrBlob, fileName = 'bai_lam.jpg') {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp không phải là ảnh hợp lệ.'));
+      img.onload = () => {
+        const maxSide = 1280;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) {
+            h = Math.round((h * maxSide) / w);
+            w = maxSide;
+          } else {
+            w = Math.round((w * maxSide) / h);
+            h = maxSide;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const base64 = dataUrl.split(',')[1];
+        resolve({ dataUrl, base64, mime: 'image/jpeg', name: fileName });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(fileOrBlob);
+  });
+}
+
+async function handleImageSelected(file) {
+  if (!file) return;
+  try {
+    const compressed = await compressImageBlob(file, file.name || 'bai_lam.jpg');
+    setAttachment(compressed);
+    els.chatInput.focus();
+  } catch (err) {
+    appendMessage('bot', escapeHtml(err.message));
+  }
+}
+
+function stopCameraStream() {
+  if (window.AppState.cameraStream) {
+    window.AppState.cameraStream.getTracks().forEach((t) => t.stop());
+    window.AppState.cameraStream = null;
+  }
+  els.cameraVideo.srcObject = null;
+}
+
+function closeCameraModal() {
+  stopCameraStream();
+  els.cameraModal.classList.add('hidden');
+}
+
+async function openCameraModal() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    els.cameraFallbackInput.click();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false
+    });
+    window.AppState.cameraStream = stream;
+    els.cameraVideo.srcObject = stream;
+    els.cameraModal.classList.remove('hidden');
+  } catch {
+    // Fallback to native file/camera picker if webcam unavailable or blocked
+    els.cameraFallbackInput.click();
+  }
+}
+
 // ==================== CHAT INTERACTION ====================
 async function sendChatMessage(text) {
-  if (!window.AppState.student || !text.trim()) return;
-  appendMessage('user', escapeHtml(text));
-  const pending = appendTypingIndicator('Gia sư AI đang soạn câu trả lời...');
+  const att = window.AppState.pendingAttachment;
+  const trimmed = String(text || '').trim();
+  if (!window.AppState.student || (!trimmed && !att)) return;
+
+  const displayMsg = trimmed || 'Hãy chấm bài làm trong ảnh này và chỉ ra lỗi sai giúp em.';
+  let userHtml = '';
+  if (att) {
+    userHtml += `<img class="chat-img-thumb" src="${att.dataUrl}" alt="Ảnh bài làm" />`;
+  }
+  userHtml += escapeHtml(displayMsg);
+  appendMessage('user', userHtml);
+
+  const payload = {
+    studentId: window.AppState.student.id,
+    topicId: window.AppState.activeTopic?.id || '',
+    message: displayMsg,
+    geminiKey: window.AppState.geminiKey,
+    imageBase64: att ? att.base64 : '',
+    imageMime: att ? att.mime : ''
+  };
+  clearAttachment();
+
+  const pending = appendTypingIndicator(
+    att ? 'AI đang đọc ảnh bài làm và chấm từng bước...' : 'Gia sư AI đang soạn câu trả lời...'
+  );
 
   try {
     const data = await apiJson('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({
-        studentId: window.AppState.student.id,
-        topicId: window.AppState.activeTopic?.id || '',
-        message: text,
-        geminiKey: window.AppState.geminiKey
-      })
+      body: JSON.stringify(payload)
     });
     pending.bubble.innerHTML = formatSimpleMarkdown(data.reply);
+    if (data.needsApiKey) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary';
+      btn.style.marginTop = '10px';
+      btn.textContent = 'Nhập Gemini API Key để chấm ảnh';
+      btn.addEventListener('click', () => els.btnQuickApiKey.click());
+      pending.bubble.appendChild(document.createElement('br'));
+      pending.bubble.appendChild(btn);
+    }
     renderMathIn(pending.bubble);
     scrollChatBottom();
   } catch (err) {
@@ -746,9 +884,60 @@ els.btnStartPractice.addEventListener('click', () => startAdaptivePractice());
 els.chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = els.chatInput.value.trim();
-  if (!text) return;
+  if (!text && !window.AppState.pendingAttachment) return;
   els.chatInput.value = '';
   sendChatMessage(text);
+});
+
+els.btnUploadImage.addEventListener('click', () => els.imageUploadInput.click());
+els.imageUploadInput.addEventListener('change', (e) => handleImageSelected(e.target.files[0]));
+els.cameraFallbackInput.addEventListener('change', (e) => handleImageSelected(e.target.files[0]));
+els.btnRemoveAttachment.addEventListener('click', clearAttachment);
+
+els.btnCaptureCamera.addEventListener('click', openCameraModal);
+els.closeCameraModal.addEventListener('click', closeCameraModal);
+els.btnSwitchToFile.addEventListener('click', () => {
+  closeCameraModal();
+  els.imageUploadInput.click();
+});
+els.btnSnapPhoto.addEventListener('click', () => {
+  const video = els.cameraVideo;
+  if (!video.videoWidth || !video.videoHeight) return;
+  const maxSide = 1280;
+  let w = video.videoWidth;
+  let h = video.videoHeight;
+  if (w > maxSide || h > maxSide) {
+    if (w >= h) {
+      h = Math.round((h * maxSide) / w);
+      w = maxSide;
+    } else {
+      w = Math.round((w * maxSide) / h);
+      h = maxSide;
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+  const base64 = dataUrl.split(',')[1];
+  setAttachment({ dataUrl, base64, mime: 'image/jpeg', name: `anh_chup_${Date.now()}.jpg` });
+  closeCameraModal();
+  els.chatInput.focus();
+});
+
+els.chatInput.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) {
+        e.preventDefault();
+        handleImageSelected(file);
+        break;
+      }
+    }
+  }
 });
 
 document.querySelectorAll('.prompt-chip').forEach((chip) => {

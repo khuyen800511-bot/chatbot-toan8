@@ -21,7 +21,7 @@ const { generateErrorAnalysis, generateChatReply } = require('./src/aiTutor');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '6mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function safeJsonParse(str, fallback) {
@@ -409,9 +409,16 @@ app.post('/api/chat', async (req, res) => {
   const topicId = String(req.body?.topicId || '');
   const message = String(req.body?.message || '').trim();
   const customKey = String(req.body?.geminiKey || '').trim();
+  const imageBase64 = String(req.body?.imageBase64 || '').trim();
+  const imageMime = String(req.body?.imageMime || 'image/jpeg').trim();
 
-  if (!studentId || !message) {
-    return res.status(400).json({ error: 'Thiếu mã học sinh hoặc nội dung tin nhắn.' });
+  if (!studentId || (!message && !imageBase64)) {
+    return res.status(400).json({ error: 'Thiếu mã học sinh hoặc nội dung tin nhắn / ảnh bài làm.' });
+  }
+
+  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+  if (imageBase64 && !allowedMimes.includes(imageMime)) {
+    return res.status(400).json({ error: 'Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WEBP.' });
   }
 
   const student = store.getStudentById(studentId);
@@ -419,26 +426,29 @@ app.post('/api/chat', async (req, res) => {
     return res.status(404).json({ error: 'Không tìm thấy học sinh.' });
   }
 
+  const effectiveMessage = message || 'Hãy chấm bài làm trong ảnh và chỉ ra lỗi sai giúp em.';
   const now = new Date().toISOString();
   store.insertChatMessage({
     student_id: studentId,
     topic_id: topicId,
     role: 'user',
-    content: message,
-    meta_json: '{}',
+    content: imageBase64 ? `[Đã gửi ảnh bài làm] ${effectiveMessage}` : effectiveMessage,
+    meta_json: JSON.stringify({ hasImage: Boolean(imageBase64) }),
     created_at: now
   });
 
   const progress = topicId ? store.getTopicProgress(studentId, topicId) : null;
   const recentMistakes = store.getRecentMistakeTags(studentId, topicId || null);
 
-  const { reply, usedAi } = await generateChatReply({
+  const { reply, usedAi, needsApiKey } = await generateChatReply({
     student,
-    message,
+    message: effectiveMessage,
     topicId,
     progress,
     recentMistakes,
-    customKey
+    customKey,
+    imageBase64: imageBase64 || null,
+    imageMime
   });
 
   const replyTime = new Date().toISOString();
@@ -447,13 +457,13 @@ app.post('/api/chat', async (req, res) => {
     topic_id: topicId,
     role: 'bot',
     content: reply,
-    meta_json: JSON.stringify({ usedAi }),
+    meta_json: JSON.stringify({ usedAi, gradedImage: Boolean(imageBase64) }),
     created_at: replyTime
   });
 
   store.touchStudentActive(studentId, replyTime);
 
-  res.json({ reply, usedAi });
+  res.json({ reply, usedAi, needsApiKey: Boolean(needsApiKey) });
 });
 
 // ==================== TEACHER DASHBOARD ====================

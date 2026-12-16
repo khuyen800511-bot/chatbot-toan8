@@ -166,8 +166,16 @@
       <!-- CHAT & INTERACTIVE CARDS STREAM -->
       <div id="chatStream" class="chat-stream"></div>
 
-      <!-- QUICK SUGGESTIONS + INPUT -->
+      <!-- QUICK SUGGESTIONS + INPUT + IMAGE UPLOAD/CAMERA -->
       <div class="chat-composer-wrap">
+        <div id="attachmentPreview" class="attachment-preview hidden">
+          <img id="attachmentThumb" src="" alt="Ảnh bài làm" />
+          <div class="attachment-meta">
+            <strong id="attachmentName">Ảnh bài làm của em</strong>
+            <span class="muted small">AI sẽ đọc bài làm và chấm từng bước</span>
+          </div>
+          <button id="btnRemoveAttachment" class="btn-icon-close" type="button" title="Xóa ảnh">✕</button>
+        </div>
         <div class="quick-prompts">
           <button type="button" class="chip prompt-chip" data-prompt="Tóm tắt công thức trọng tâm">Tóm tắt công thức</button>
           <button type="button" class="chip prompt-chip" data-prompt="Gợi ý cách làm dạng này">Gợi ý cách làm</button>
@@ -175,7 +183,17 @@
           <button type="button" class="chip" id="btnQuickApiKey">Cấu hình Gemini API Key</button>
         </div>
         <form id="chatForm" class="chat-composer">
-          <input id="chatInput" type="text" placeholder="Nhắn tin hỏi Gia sư AI về bài tập, công thức hoặc cách sửa lỗi sai..." autocomplete="off" />
+          <input id="imageUploadInput" type="file" accept="image/*" class="hidden" />
+          <input id="cameraFallbackInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <button id="btnUploadImage" class="btn btn-outline btn-tool" type="button" title="Tải ảnh bài làm lên để AI chấm">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span class="btn-tool-label">Tải ảnh</span>
+          </button>
+          <button id="btnCaptureCamera" class="btn btn-outline btn-tool" type="button" title="Chụp ảnh bài làm bằng Camera">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span class="btn-tool-label">Chụp ảnh</span>
+          </button>
+          <input id="chatInput" type="text" placeholder="Hỏi bài hoặc dán/tải ảnh để AI chấm..." autocomplete="off" />
           <button class="btn btn-primary btn-send" type="submit">
             <span>Gửi</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -361,6 +379,26 @@
         <button id="closeDetailModal" class="btn btn-outline" type="button">Đóng</button>
       </div>
       <div id="detailStudentBody" class="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- CAMERA CAPTURE MODAL -->
+  <div id="cameraModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-camera">
+      <div class="modal-top">
+        <div>
+          <h3>Chụp ảnh bài làm Toán 8</h3>
+          <p class="muted small">Đưa trang vở vào khung hình rõ nét rồi bấm Chụp ảnh</p>
+        </div>
+        <button id="closeCameraModal" class="btn btn-outline" type="button">Đóng</button>
+      </div>
+      <div class="camera-viewport">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+      </div>
+      <div class="camera-actions">
+        <button id="btnSwitchToFile" class="btn btn-outline" type="button">Chọn ảnh từ máy</button>
+        <button id="btnSnapPhoto" class="btn btn-primary" type="button">Chụp &amp; đính kèm ảnh</button>
+      </div>
     </div>
   </div>
 
