@@ -377,6 +377,9 @@ if (sqliteDb) {
 
 // ================= REPOSITORY API =================
 function getSetting(key) {
+  if (key === 'gemini_api_key' && process.env.GEMINI_API_KEY) {
+    return process.env.GEMINI_API_KEY;
+  }
   if (sqliteDb) {
     const row = sqliteDb.prepare('SELECT value FROM settings WHERE key = ?').get(key);
     return row ? row.value : '';

@@ -8,8 +8,6 @@ window.AppState = {
   activeTopic: null,
   volumeFilter: 0,
   collapsedChapters: new Set(),
-  geminiKey: localStorage.getItem('math8_gemini_key') || '',
-  serverAiEnabled: false,
   view: 'student',
   diagnosticSession: null,
   practiceQuestion: null,
@@ -31,10 +29,29 @@ function escapeHtml(str) {
 }
 
 function formatSimpleMarkdown(str) {
-  return escapeHtml(str)
+  const mathTokens = [];
+  const raw = String(str ?? '')
+    // Normalize \[...\] and \(...\) to $$...$$ and $...$
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => `$$${expr}$$`)
+    .replace(/\\\((.+?)\\\)/g, (_, expr) => `$${expr}$`)
+    // Protect display math $$...$$ and inline math $...$ before markdown formatting
+    .replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (match) => {
+      const idx = mathTokens.length;
+      mathTokens.push(match);
+      return `@@MATH_TOKEN_${idx}@@`;
+    });
+
+  let html = escapeHtml(raw)
+    .replace(/^#{1,4}\s+(.+)$/gm, '<strong>$1</strong>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+?)`/g, '<code>$1</code>')
     .replace(/\n/g, '<br>');
+
+  mathTokens.forEach((mathExpr, idx) => {
+    html = html.replace(`@@MATH_TOKEN_${idx}@@`, () => escapeHtml(mathExpr));
+  });
+  return html;
 }
 
 function normalizeText(s) {
@@ -50,7 +67,9 @@ function renderMathIn(node) {
     window.renderMathInElement(node, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
-        { left: '$', right: '$', display: false }
+        { left: '$', right: '$', display: false },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '\\(', right: '\\)', display: false }
       ],
       throwOnError: false
     });
@@ -112,17 +131,9 @@ function addTypingMessage(label = 'Gia sư AI đang phân tích...') {
 }
 
 function updateAiStatusUI() {
-  const active = Boolean(window.AppState.serverAiEnabled || window.AppState.geminiKey);
-  const pill = $('aiStatusPill');
   const foot = $('sidebarFootText');
-  if (active) {
-    pill.textContent = 'AI Gemini đã bật · Chấm ảnh';
-    pill.classList.add('active');
-    foot.textContent = 'AI Gemini đã bật · Ngân hàng 90 câu';
-  } else {
-    pill.textContent = 'Chưa có Gemini Key · Nhập Key';
-    pill.classList.remove('active');
-    foot.textContent = 'Ngân hàng 90 câu · Nhập Key để dùng AI';
+  if (foot) {
+    foot.textContent = 'Gia sư AI Toán 8 · Ngân hàng 90 câu';
   }
 }
 
@@ -269,7 +280,6 @@ function selectTopic(chapter, topic) {
        <button class="chip js-quick" data-q="Tóm tắt công thức">Tóm tắt công thức</button>
        <button class="chip js-quick" data-q="Gợi ý cách làm dạng này">Gợi ý cách học</button>
        <button class="chip js-quick" data-q="Lộ trình của em">Lộ trình của em</button>
-       <button class="chip js-open-key">Cài đặt Gemini API Key</button>
      </div>`,
     false
   );
@@ -405,8 +415,7 @@ async function submitDiagnosticSession() {
       body: JSON.stringify({
         studentId: window.AppState.student.id,
         topicId: session.topicId,
-        answers: session.answers,
-        geminiKey: window.AppState.geminiKey
+        answers: session.answers
       })
     });
     loading.row.remove();
@@ -495,8 +504,7 @@ async function submitPracticeAnswer(questionId, answer) {
       studentId: window.AppState.student.id,
       topicId: topic.id,
       questionId,
-      answer,
-      geminiKey: window.AppState.geminiKey
+      answer
     })
   });
 
@@ -708,7 +716,6 @@ async function sendChat(text) {
     studentId: window.AppState.student.id,
     topicId: window.AppState.activeTopic?.id || '',
     message: displayMsg,
-    geminiKey: window.AppState.geminiKey,
     imageBase64: att ? att.base64 : '',
     imageMime: att ? att.mime : ''
   };
@@ -724,17 +731,6 @@ async function sendChat(text) {
       body: JSON.stringify(payload)
     });
     pending.bubble.innerHTML = formatSimpleMarkdown(data.reply);
-    if (data.needsApiKey) {
-      const wrap = document.createElement('div');
-      wrap.className = 'quick-actions';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn primary small';
-      btn.textContent = 'Nhập Gemini API Key ngay';
-      btn.addEventListener('click', () => openSettings());
-      wrap.appendChild(btn);
-      pending.bubble.appendChild(wrap);
-    }
     renderMathIn(pending.bubble);
     scrollBottom();
   } catch (err) {
@@ -763,8 +759,6 @@ function openSettings(teacherMode = false) {
   $('nameInput').value = st?.name && st.name !== 'Học sinh' ? st.name : '';
   $('classInput').value = st?.class_name || '8A1';
   $('codeInput').value = st?.student_code || '';
-  $('geminiKeyInput').value = window.AppState.geminiKey || '';
-  $('apiVerifyStatus').classList.add('hidden');
   $('newTeacherPinInput').value = '';
   $('teacherPinConfigBox').classList.toggle('hidden', !(teacherMode && window.TeacherState?.pin));
   $('settings').classList.add('open');
@@ -781,7 +775,6 @@ async function initApp() {
   window.AppState.curriculum = cur.curriculum;
   window.AppState.levelNames = cur.levelNames;
   window.AppState.questionCounts = cur.questionCounts;
-  window.AppState.serverAiEnabled = Boolean(cur.aiEnabled);
   updateAiStatusUI();
 
   const saved = localStorage.getItem('math8_student');
@@ -814,7 +807,6 @@ $('studentTab').addEventListener('click', () => setView('student'));
 $('teacherTab').addEventListener('click', () => setView('teacher'));
 $('btnBackToStudentAuth').addEventListener('click', () => setView('student'));
 $('btnOpenSettingsTop').addEventListener('click', () => openSettings(false));
-$('aiStatusPill').addEventListener('click', () => openSettings(false));
 $('btnCloseSettings').addEventListener('click', closeSettings);
 
 $('btnStartDiagnostic').addEventListener('click', startDiagnostic);
@@ -898,10 +890,6 @@ $('messages').addEventListener('click', (e) => {
   if (pBtn) {
     const lv = pBtn.dataset.lv ? Number(pBtn.dataset.lv) : null;
     startAdaptivePractice(lv);
-    return;
-  }
-  if (e.target.closest('.js-open-key')) {
-    openSettings(false);
   }
 });
 
@@ -919,41 +907,10 @@ document.querySelectorAll('[data-demo-code]').forEach((btn) => {
   });
 });
 
-$('btnVerifyGeminiKey').addEventListener('click', async () => {
-  const key = $('geminiKeyInput').value.trim();
-  const statusEl = $('apiVerifyStatus');
-  statusEl.classList.remove('hidden');
-  statusEl.style.color = '#334155';
-  statusEl.textContent = 'Đang kiểm tra kết nối tới Gemini AI...';
-  try {
-    const res = await apiJson('/api/ai/verify-key', {
-      method: 'POST',
-      body: JSON.stringify({ apiKey: key })
-    });
-    statusEl.style.color = '#15803d';
-    statusEl.textContent = `✓ ${res.message}`;
-  } catch (err) {
-    statusEl.style.color = '#c2410c';
-    statusEl.textContent = `✗ ${err.message}`;
-  }
-});
-
-$('btnClearGeminiKey').addEventListener('click', () => {
-  $('geminiKeyInput').value = '';
-  window.AppState.geminiKey = '';
-  localStorage.removeItem('math8_gemini_key');
-  const statusEl = $('apiVerifyStatus');
-  statusEl.classList.remove('hidden');
-  statusEl.style.color = '#64748b';
-  statusEl.textContent = 'Đã xóa Gemini API Key khỏi trình duyệt.';
-  updateAiStatusUI();
-});
-
 $('btnSaveSettings').addEventListener('click', async () => {
   const name = $('nameInput').value.trim() || 'Học sinh';
   const className = $('classInput').value.trim() || '8A1';
   const code = $('codeInput').value.trim();
-  const key = $('geminiKeyInput').value.trim();
   const newPin = $('newTeacherPinInput').value.trim();
 
   await ensureStudentSession(name, className, code);
@@ -962,21 +919,16 @@ $('btnSaveSettings').addEventListener('click', async () => {
     await apiJson('/api/teacher/settings', {
       method: 'POST',
       headers: { 'x-teacher-pin': window.TeacherState.pin },
-      body: JSON.stringify({ geminiApiKey: key, newTeacherPin: newPin })
+      body: JSON.stringify({ newTeacherPin: newPin })
     });
     if (newPin.length >= 4) window.TeacherState.pin = newPin;
-    window.AppState.serverAiEnabled = Boolean(key);
-  } else {
-    window.AppState.geminiKey = key;
-    if (key) localStorage.setItem('math8_gemini_key', key);
-    else localStorage.removeItem('math8_gemini_key');
   }
 
   updateAiStatusUI();
   renderChapters();
   renderInsights();
   closeSettings();
-  showToast('Đã lưu hồ sơ & cấu hình.');
+  showToast('Đã lưu hồ sơ học tập.');
 });
 
 $('settings').addEventListener('click', (e) => {

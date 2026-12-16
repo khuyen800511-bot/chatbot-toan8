@@ -21,9 +21,6 @@
     </div>
 
     <div class="top-actions">
-      <button id="aiStatusPill" class="ai-pill-btn" type="button" title="Bấm để nhập hoặc kiểm tra Gemini API Key">
-        Chưa có Gemini Key · Nhập Key
-      </button>
       <nav class="top-nav">
         <button id="studentTab" class="active" type="button"><span class="nav-ico">▤</span> Góc học sinh</button>
         <button id="teacherTab" type="button"><span class="nav-ico">▥</span> Giáo viên</button>
@@ -32,7 +29,7 @@
         <div class="avatar">HS</div>
         <span id="studentName">Học sinh<br><small style="font-weight:400;color:var(--muted)">Lớp 8</small></span>
       </div>
-      <button id="btnOpenSettingsTop" class="icon-btn" title="Hồ sơ &amp; Gemini API Key" type="button" aria-label="Cài đặt">⚙</button>
+      <button id="btnOpenSettingsTop" class="icon-btn" title="Hồ sơ học tập" type="button" aria-label="Cài đặt">⚙</button>
     </div>
   </header>
 
@@ -156,7 +153,7 @@
             </div>
             <div class="main-actions">
               <button class="btn" type="button" id="btnRefreshTeacher">↻ Làm mới</button>
-              <button class="btn" type="button" id="btnOpenTeacherSettings">⚙ Gemini Key &amp; PIN</button>
+              <button class="btn" type="button" id="btnOpenTeacherSettings">⚙ Đổi mã PIN</button>
               <a class="btn primary" id="btnExportCsv" href="#" download="bao_cao_toan8_kntt.csv">↓ Xuất kết quả CSV</a>
             </div>
           </div>
@@ -239,10 +236,10 @@
     </aside>
   </div>
 
-  <!-- PROFILE & GEMINI API KEY DIALOG -->
+  <!-- PROFILE & TEACHER PIN DIALOG -->
   <div class="overlay" id="settings">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <h2 id="settingsTitle">Hồ sơ học tập &amp; Gemini AI</h2>
+      <h2 id="settingsTitle">Hồ sơ học tập</h2>
       <p>THCS Trưng Vương, Quang Minh, Hà Nội · Tác giả: <strong>Lê Thị Kim Khuyên</strong></p>
 
       <label for="nameInput">Họ và tên học sinh *</label>
@@ -264,28 +261,13 @@
         <button type="button" class="chip" data-demo-code="8A02" data-demo-name="Trần Quốc Bảo" data-demo-class="8A1">Quốc Bảo (8A1)</button>
       </div>
 
-      <div class="dialog-divider">
-        <div class="guide-box">
-          <strong>Cấu hình Gemini API Key</strong> (để AI chấm ảnh bài viết tay &amp; giải đáp tự do):<br />
-          1. Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.<br />
-          2. Dán mã <code>AIza...</code> vào ô dưới (hoặc cài biến <code>GEMINI_API_KEY</code> trên Vercel cho cả lớp).
-        </div>
-        <label for="geminiKeyInput">Gemini API Key</label>
-        <input id="geminiKeyInput" type="password" placeholder="Dán mã AIza... vào đây" autocomplete="off" />
-        <div class="main-actions" style="margin-top:8px">
-          <button class="btn small" type="button" id="btnVerifyGeminiKey">Kiểm tra kết nối Key</button>
-          <button class="btn small" type="button" id="btnClearGeminiKey">Xóa Key</button>
-        </div>
-        <p id="apiVerifyStatus" class="hidden" style="margin:6px 0 0;font-weight:700"></p>
-      </div>
-
       <div id="teacherPinConfigBox" class="dialog-divider hidden">
         <label for="newTeacherPinInput">Đổi mã PIN Giáo viên (tối thiểu 4 ký tự)</label>
         <input id="newTeacherPinInput" type="text" placeholder="Để trống nếu không đổi" />
       </div>
 
       <div class="main-actions">
-        <button class="btn primary" type="button" id="btnSaveSettings">Lưu hồ sơ &amp; Cấu hình</button>
+        <button class="btn primary" type="button" id="btnSaveSettings">Lưu hồ sơ</button>
         <button class="btn" type="button" id="btnCloseSettings">Đóng</button>
       </div>
     </div>

@@ -328,12 +328,8 @@ tEls.searchInput.addEventListener('input', () => {
 
 tEls.btnRefresh.addEventListener('click', loadTeacherOverview);
 
-tEls.btnOpenSettings.addEventListener('click', async () => {
-  const s = await teacherFetch('/api/teacher/settings');
+tEls.btnOpenSettings.addEventListener('click', () => {
   if (typeof window.openSettings === 'function') {
     window.openSettings(true);
   }
-  document.getElementById('geminiKeyInput').placeholder = s.hasGeminiKey
-    ? `Đã lưu key (${s.geminiKeyMasked}) - nhập mới để thay`
-    : 'Dán mã AIza... vào đây';
 });
