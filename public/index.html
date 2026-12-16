@@ -2,439 +2,326 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chatbot Gia Sư Toán 8 KNTT · Lê Thị Kim Khuyên · THCS Trưng Vương</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gia sư Toán 8 · Kết nối tri thức · Lê Thị Kim Khuyên</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
-  <!-- TOPBAR -->
+<body data-theme="2">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo" aria-hidden="true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a4 4 0 0 1 4 4v1h2a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-1l-2.5 3-2.5-3H6a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3h2V6a4 4 0 0 1 4-4z"/>
-          <circle cx="9.5" cy="12" r="1"/>
-          <circle cx="14.5" cy="12" r="1"/>
-        </svg>
-      </div>
-      <div class="brand-info">
-        <div class="brand-title-row">
-          <span class="brand-title">Chatbot Gia Sư Toán 8 · Kết Nối Tri Thức</span>
-          <span class="school-chip">THCS Trưng Vương · Quang Minh, Hà Nội</span>
-        </div>
-        <div class="brand-sub">
-          Tác giả: <strong>Lê Thị Kim Khuyên</strong> · Kiểm tra trình độ · Phân tích lỗi sai · Lộ trình từ dễ đến khó
-        </div>
+      <div class="logo" aria-hidden="true">∑</div>
+      <div>
+        <div class="brand-title">Gia sư Toán 8 <span style="font-weight:400;color:var(--muted)">·</span> Kết nối tri thức</div>
+        <div class="brand-sub">GV Lê Thị Kim Khuyên · THCS Trưng Vương, Quang Minh, Hà Nội</div>
       </div>
     </div>
 
-    <div class="topbar-actions">
-      <button id="aiStatusPill" class="pill pill-muted pill-btn" type="button" title="Bấm để nhập hoặc kiểm tra Gemini API Key">Chưa có Gemini Key · Bấm để nhập</button>
-      <div class="mode-tabs" role="tablist">
-        <button id="tabStudentBtn" class="mode-tab active" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          Góc Học Sinh
-        </button>
-        <button id="tabTeacherBtn" class="mode-tab" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-          Giáo Viên Theo Dõi
-        </button>
+    <div class="top-actions">
+      <button id="aiStatusPill" class="ai-pill-btn" type="button" title="Bấm để nhập hoặc kiểm tra Gemini API Key">
+        Chưa có Gemini Key · Nhập Key
+      </button>
+      <nav class="top-nav">
+        <button id="studentTab" class="active" type="button"><span class="nav-ico">▤</span> Góc học sinh</button>
+        <button id="teacherTab" type="button"><span class="nav-ico">▥</span> Giáo viên</button>
+      </nav>
+      <div class="profile">
+        <div class="avatar">HS</div>
+        <span id="studentName">Học sinh<br><small style="font-weight:400;color:var(--muted)">Lớp 8</small></span>
       </div>
-      <div id="studentBadge" class="student-badge hidden">
-        <span class="student-avatar" aria-hidden="true">HS</span>
-        <span id="studentBadgeText"></span>
-        <button id="switchStudentBtn" class="btn-link" type="button">Đổi HS</button>
-      </div>
+      <button id="btnOpenSettingsTop" class="icon-btn" title="Hồ sơ &amp; Gemini API Key" type="button" aria-label="Cài đặt">⚙</button>
     </div>
   </header>
 
-  <!-- MOBILE WORKSPACE SWITCHER -->
-  <nav id="mobilePaneNav" class="mobile-pane-nav" aria-label="Chuyển vùng làm việc">
-    <button type="button" class="mobile-pane-btn" data-pane="left">Chương trình (10 chương)</button>
-    <button type="button" class="mobile-pane-btn active" data-pane="center">Chatbot Gia Sư</button>
-    <button type="button" class="mobile-pane-btn" data-pane="right">Lộ trình &amp; Lỗi sai</button>
-  </nav>
+  <div class="shell">
+    <button class="btn mobile-toggle" type="button" onclick="document.querySelector('.syllabus').classList.toggle('mobile-open')">
+      ☰ Mục lục Toán 8 <span>⌄</span>
+    </button>
 
-  <!-- STUDENT LOGIN OVERLAY -->
-  <div id="studentLoginModal" class="modal-backdrop">
-    <div class="modal-card modal-welcome">
-      <div class="welcome-hero">
-        <div class="welcome-bot-icon" aria-hidden="true">∑8</div>
-        <div>
-          <div class="modal-badge">SGK Kết Nối Tri Thức Với Cuộc Sống · Toán 8</div>
-          <h2>Trợ Lý Học Tập Toán 8 Thông Minh</h2>
+    <!-- LEFT SIDEBAR -->
+    <aside class="panel syllabus">
+      <div class="sidebar-head">
+        <p class="eyebrow">Chương trình học</p>
+        <div class="head-row">
+          <h2>Mục lục Toán 8</h2>
+          <span class="pill">10 chương</span>
         </div>
-      </div>
-
-      <div class="author-banner">
-        <div><strong>Tác giả:</strong> Cô Lê Thị Kim Khuyên</div>
-        <div><strong>Đơn vị:</strong> Trường THCS Trưng Vương, Quang Minh, Hà Nội</div>
-      </div>
-
-      <p class="muted small">
-        Nhập họ tên và lớp của em để Chatbot lưu lại bài kiểm tra trình độ, phân tích các lỗi sai hay gặp, gợi ý bài tập phù hợp và đồng bộ kết quả cho giáo viên theo dõi.
-      </p>
-
-      <form id="studentLoginForm" class="form-stack">
-        <label>
-          <span>Họ và tên học sinh *</span>
-          <input id="loginName" type="text" placeholder="Ví dụ: Phạm Gia Huy" required />
+        <div class="filters" id="filters">
+          <button type="button" class="active" data-vol="0">Tất cả</button>
+          <button type="button" data-vol="1">Tập 1</button>
+          <button type="button" data-vol="2">Tập 2</button>
+        </div>
+        <label class="search">
+          <span aria-hidden="true">⌕</span>
+          <input id="search" placeholder="Tìm chương, dạng toán…" aria-label="Tìm chương hoặc dạng toán" />
         </label>
-        <div class="form-row-2">
-          <label>
-            <span>Lớp *</span>
-            <input id="loginClass" type="text" value="8A1" placeholder="8A1" required />
-          </label>
-          <label>
-            <span>Mã học sinh (tùy chọn)</span>
-            <input id="loginCode" type="text" placeholder="VD: 8A04 (để trống tự tạo)" />
-          </label>
-        </div>
-        <button class="btn btn-primary btn-lg" type="submit">Vào phòng học Chatbot →</button>
-      </form>
-
-      <div class="demo-hint">
-        <span>Thử nhanh hồ sơ mẫu:</span>
-        <button type="button" class="chip" data-demo-code="8A01" data-demo-name="Nguyễn Minh Anh" data-demo-class="8A1">Nguyễn Minh Anh (8A1)</button>
-        <button type="button" class="chip" data-demo-code="8A02" data-demo-name="Trần Quốc Bảo" data-demo-class="8A1">Trần Quốc Bảo (8A1)</button>
       </div>
-    </div>
-  </div>
-
-  <!-- STUDENT WORKSPACE -->
-  <main id="studentView" class="workspace-grid">
-    <!-- LEFT SIDEBAR: CURRICULUM TREE -->
-    <aside id="leftPane" class="panel sidebar-left">
-      <div class="panel-header">
-        <div class="panel-title-row">
-          <h3>Mục lục Toán 8 KNTT</h3>
-          <span class="count-pill">10 chương</span>
-        </div>
-        <div class="vol-switch">
-          <button type="button" class="vol-btn active" data-vol="all">Tất cả</button>
-          <button type="button" class="vol-btn" data-vol="1">Tập 1</button>
-          <button type="button" class="vol-btn" data-vol="2">Tập 2</button>
-        </div>
-        <input id="topicSearchInput" class="topic-search" type="search" placeholder="Tìm nhanh chương hoặc dạng toán..." />
+      <div class="chapter-list" id="chapters"></div>
+      <div class="sidebar-foot" id="sidebarFoot">
+        <span class="status-dot"></span>
+        <span id="sidebarFootText">Ngân hàng 90 câu Toán 8 KNTT</span>
       </div>
-      <div id="curriculumList" class="curriculum-list"></div>
     </aside>
 
-    <!-- CENTER: CHATBOT + INTERACTIVE QUIZ / PRACTICE -->
-    <section id="centerPane" class="panel chat-stage active-mobile-pane">
-      <div class="stage-header">
-        <div class="bot-persona">
-          <div class="bot-avatar-lg" aria-hidden="true">AI</div>
-          <div>
-            <div id="activeTopicChapter" class="topic-kicker">Chọn dạng toán ở cột bên trái</div>
-            <h2 id="activeTopicTitle" class="topic-title">Xin chào! Hãy chọn 1 dạng toán để bắt đầu</h2>
-          </div>
-        </div>
-        <div class="stage-actions">
-          <button id="btnStartDiagnostic" class="btn btn-primary" type="button" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            1. Kiểm tra trình độ
-          </button>
-          <button id="btnStartPractice" class="btn btn-accent" type="button" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            2. Luyện tập (Dễ → Khó)
-          </button>
+    <!-- CENTER WORKSPACE -->
+    <main class="panel main">
+      <div class="main-header" id="mainHeader">
+        <div class="crumb" id="breadcrumb">Chọn chuyên đề để bắt đầu</div>
+        <h1 id="topicTitle">Gia sư Toán 8 · Kết nối tri thức</h1>
+        <div class="main-actions">
+          <button id="btnStartDiagnostic" class="btn primary" type="button">✓ Kiểm tra trình độ</button>
+          <button id="btnStartPractice" class="btn teal" type="button">▷ Luyện tập từ dễ đến khó</button>
+          <button id="btnQuickFormula" class="btn ghost" type="button">ƒ Công thức</button>
         </div>
       </div>
 
-      <!-- LEVEL LADDER BAR -->
-      <div id="levelLadder" class="level-ladder hidden">
-        <div class="ladder-left">
-          <span class="ladder-label">Trình độ hiện tại:</span>
-          <div class="ladder-steps">
-            <span class="ladder-step" data-lv="1">1. Cơ bản</span>
-            <span class="ladder-step" data-lv="2">2. Trung bình</span>
-            <span class="ladder-step" data-lv="3">3. Khá</span>
-            <span class="ladder-step" data-lv="4">4. Giỏi</span>
+      <div class="conversation" id="conversation">
+        <div class="welcome">
+          <div class="math-art" aria-hidden="true"></div>
+          <div class="welcome-content">
+            <h2 id="greeting">Chào em! Cùng khám phá Toán 8.</h2>
+            <p>Gia sư đồng hành của cô <strong>Lê Thị Kim Khuyên</strong> (THCS Trưng Vương, Quang Minh, Hà Nội) giúp em nhận ra lỗi sai, hiểu bản chất và tiến bộ từng ngày.</p>
+          </div>
+          <div class="steps">
+            <div class="step">
+              <span class="step-number">BƯỚC 1</span>
+              <strong>Kiểm tra trình độ</strong>
+              <span>Đánh giá kiến thức hiện tại</span>
+            </div>
+            <div class="step">
+              <span class="step-number">BƯỚC 2</span>
+              <strong>Phân tích lỗi sai</strong>
+              <span>Hiểu sai ở đâu, sửa ở đó</span>
+            </div>
+            <div class="step">
+              <span class="step-number">BƯỚC 3</span>
+              <strong>Lộ trình cá nhân</strong>
+              <span>Tiến từ cơ bản đến nâng cao</span>
+            </div>
           </div>
         </div>
-        <div id="streakPill" class="streak-pill">Chuỗi đúng: 0/2</div>
+        <div class="messages" id="messages"></div>
       </div>
 
-      <!-- CHAT & INTERACTIVE CARDS STREAM -->
-      <div id="chatStream" class="chat-stream"></div>
-
-      <!-- QUICK SUGGESTIONS + INPUT + IMAGE UPLOAD/CAMERA -->
-      <div class="chat-composer-wrap">
+      <div class="compose" id="compose">
         <div id="attachmentPreview" class="attachment-preview hidden">
           <img id="attachmentThumb" src="" alt="Ảnh bài làm" />
           <div class="attachment-meta">
             <strong id="attachmentName">Ảnh bài làm của em</strong>
-            <span class="muted small">AI sẽ đọc bài làm và chấm từng bước</span>
+            <span>AI sẽ đọc bài làm trong ảnh và chấm từng bước</span>
           </div>
           <button id="btnRemoveAttachment" class="btn-icon-close" type="button" title="Xóa ảnh">✕</button>
         </div>
-        <div class="quick-prompts">
-          <button type="button" class="chip prompt-chip" data-prompt="Tóm tắt công thức trọng tâm">Tóm tắt công thức</button>
-          <button type="button" class="chip prompt-chip" data-prompt="Gợi ý cách làm dạng này">Gợi ý cách làm</button>
-          <button type="button" class="chip prompt-chip" data-prompt="Lộ trình để em tiến bộ?">Lộ trình của em</button>
-          <button type="button" class="chip" id="btnQuickApiKey">Cấu hình Gemini API Key</button>
-        </div>
-        <form id="chatForm" class="chat-composer">
+        <div class="compose-line">
           <input id="imageUploadInput" type="file" accept="image/*" class="hidden" />
           <input id="cameraFallbackInput" type="file" accept="image/*" capture="environment" class="hidden" />
-          <button id="btnUploadImage" class="btn btn-outline btn-tool" type="button" title="Tải ảnh bài làm lên để AI chấm">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <span class="btn-tool-label">Tải ảnh</span>
+          <button id="btnUploadImage" class="compose-tool" type="button" title="Tải ảnh bài làm lên để AI chấm">
+            🖼 <span>Tải ảnh</span>
           </button>
-          <button id="btnCaptureCamera" class="btn btn-outline btn-tool" type="button" title="Chụp ảnh bài làm bằng Camera">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span class="btn-tool-label">Chụp ảnh</span>
+          <button id="btnCaptureCamera" class="compose-tool" type="button" title="Chụp ảnh bài làm bằng Camera">
+            📷 <span>Chụp</span>
           </button>
-          <input id="chatInput" type="text" placeholder="Hỏi bài hoặc dán/tải ảnh để AI chấm..." autocomplete="off" />
-          <button class="btn btn-primary btn-send" type="submit">
-            <span>Gửi</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- RIGHT SIDEBAR: ROADMAP, ERROR ANALYSIS, FORMULAS & TEACHER NOTES -->
-    <aside id="rightPane" class="panel sidebar-right">
-      <div class="right-section">
-        <div class="section-head">
-          <h3>Lộ trình cá nhân hóa</h3>
-          <span id="roadmapStatusBadge" class="badge badge-neutral">Chưa test</span>
+          <textarea rows="1" id="query" placeholder="Nhập câu hỏi Toán học hoặc dán/tải ảnh bài làm…" aria-label="Nhập câu hỏi"></textarea>
+          <button id="btnSendQuery" class="send" type="button" title="Gửi câu hỏi" aria-label="Gửi câu hỏi">➤</button>
         </div>
-        <div id="roadmapList" class="roadmap-list">
-          <p class="muted small">Hãy chọn 1 dạng toán và làm bài <strong>Kiểm tra trình độ</strong> để hệ thống phân tích lỗi sai và lập lộ trình 4 chặng.</p>
+        <div class="compose-help">
+          Enter để gửi · Shift + Enter xuống dòng · Hỗ trợ tải ảnh, chụp ảnh hoặc Ctrl+V dán ảnh để AI chấm bài
         </div>
       </div>
 
-      <div class="right-section">
-        <div class="section-head">
-          <h3>Lỗi sai cần khắc phục</h3>
+      <!-- TEACHER VIEW -->
+      <div class="teacher-panel" id="teacherPanel">
+        <div id="teacherAuthBox">
+          <h2>Đăng nhập Giáo viên · THCS Trưng Vương</h2>
+          <p>Giáo viên phụ trách: <strong>Lê Thị Kim Khuyên</strong> · Nhập mã PIN để xem thống kê cả lớp, phân tích lỗi sai phổ biến, nhận xét từng học sinh và xuất báo cáo Excel/CSV.</p>
+          <form id="teacherLoginForm" style="max-width:340px">
+            <label for="teacherPinInput">Mã PIN Giáo viên (mặc định: <code>giaovien8</code>)</label>
+            <input id="teacherPinInput" type="password" value="giaovien8" required />
+            <div class="main-actions">
+              <button class="btn primary" type="submit">Mở bảng theo dõi</button>
+              <button class="btn" type="button" id="btnBackToStudentAuth">Về góc học sinh</button>
+            </div>
+            <p id="teacherAuthError" style="color:#c2410c;font-weight:700" class="hidden"></p>
+          </form>
         </div>
-        <div id="studentErrorsBox" class="errors-box">
-          <p class="muted small">Chưa ghi nhận lỗi sai ở dạng toán này.</p>
-        </div>
-      </div>
 
-      <div class="right-section">
-        <div class="section-head">
-          <h3>Kiến thức trọng tâm SGK</h3>
-        </div>
-        <div id="formulasBox" class="formulas-box">
-          <p class="muted small">Chọn dạng toán để xem công thức tóm tắt chuẩn sách Kết nối tri thức.</p>
-        </div>
-      </div>
+        <div id="teacherDashboardContent" class="hidden">
+          <div class="teacher-toolbar">
+            <div>
+              <h2>Theo dõi tiến độ học tập · Toán 8 KNTT</h2>
+              <p style="margin:0">GV Lê Thị Kim Khuyên · THCS Trưng Vương, Quang Minh, Hà Nội</p>
+            </div>
+            <div class="main-actions">
+              <button class="btn" type="button" id="btnRefreshTeacher">↻ Làm mới</button>
+              <button class="btn" type="button" id="btnOpenTeacherSettings">⚙ Gemini Key &amp; PIN</button>
+              <a class="btn primary" id="btnExportCsv" href="#" download="bao_cao_toan8_kntt.csv">↓ Xuất kết quả CSV</a>
+            </div>
+          </div>
 
-      <div class="right-section">
-        <div class="section-head">
-          <h3>Nhận xét của Giáo viên</h3>
-        </div>
-        <div id="teacherNotesForStudent" class="notes-box">
-          <p class="muted small">Chưa có nhận xét mới từ giáo viên.</p>
-        </div>
-      </div>
+          <div class="teacher-grid">
+            <div class="stat"><span>Tổng số học sinh</span><b id="countStudents">0</b></div>
+            <div class="stat"><span>Chuyên đề đã kiểm tra</span><b id="countTest">0</b></div>
+            <div class="stat"><span>Tỉ lệ chính xác chung</span><b id="avgScore">—</b></div>
+            <div class="stat"><span>Tổng lượt làm bài</span><b id="countAttempts">0</b></div>
+          </div>
 
-      <div class="credit-card">
-        <div class="credit-title">Thông tin sản phẩm</div>
-        <div><strong>Tác giả:</strong> Lê Thị Kim Khuyên</div>
-        <div><strong>Trường:</strong> THCS Trưng Vương, Quang Minh, Hà Nội</div>
+          <div class="charts-row">
+            <div class="chart-box">
+              <h3>Phân bố trình độ học sinh (Cấp 1 → 4)</h3>
+              <canvas id="levelChart" height="170"></canvas>
+            </div>
+            <div class="chart-box">
+              <h3>Top lỗi sai phổ biến nhất của lớp</h3>
+              <canvas id="errorChart" height="170"></canvas>
+            </div>
+          </div>
+
+          <div class="head-row" style="margin:12px 0 8px">
+            <h3 style="margin:0;font-size:15px">Danh sách học sinh</h3>
+            <input id="teacherSearchInput" type="search" placeholder="Tìm theo tên, mã HS hoặc lớp..." style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:220px" />
+          </div>
+          <div style="overflow:auto">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>Mã HS</th>
+                  <th>Họ tên</th>
+                  <th>Lớp</th>
+                  <th>Test đầu vào</th>
+                  <th>Mức TB</th>
+                  <th>Số câu / Đúng</th>
+                  <th>Lỗi hay gặp</th>
+                  <th>Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody id="teacherRows"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="panel insights" id="insights">
+      <section>
+        <div class="head-row">
+          <h2>Lộ trình cá nhân</h2>
+          <span class="pill" id="testStatus">Chưa kiểm tra</span>
+        </div>
+        <p id="progressDescription">Hãy kiểm tra trình độ để xác định bước học phù hợp với em.</p>
+        <div class="progress-value" id="progressValue">0%</div>
+        <div class="progress-label">
+          <span>Điểm đánh giá gần nhất</span>
+          <span id="progressFraction">—</span>
+        </div>
+        <div class="bar"><span id="progressBar" style="width:0%"></span></div>
+        <div id="levels"></div>
+        <button id="btnViewRoadmap" class="btn small" style="width:100%;margin-top:3px" type="button">Xem lộ trình học tập</button>
+      </section>
+
+      <section>
+        <div class="section-title"><span class="section-icon">!</span> Sai lầm cần khắc phục</div>
+        <div id="errors"><p>Chưa ghi nhận lỗi sai ở chuyên đề này.</p></div>
+      </section>
+
+      <section>
+        <div class="section-title"><span class="section-icon">ƒ</span> Kiến thức trọng tâm SGK</div>
+        <div id="knowledge"></div>
+      </section>
+
+      <section>
+        <div class="section-title"><span class="section-icon">✎</span> Nhận xét của giáo viên</div>
+        <div class="teacher-note" id="noteBox">Chưa có nhận xét ở chuyên đề này.</div>
+      </section>
     </aside>
-  </main>
+  </div>
 
-  <!-- TEACHER DASHBOARD -->
-  <main id="teacherView" class="teacher-wrap hidden">
-    <!-- TEACHER LOGIN -->
-    <section id="teacherAuthBox" class="teacher-auth-card">
-      <div class="modal-badge">Trường THCS Trưng Vương · Quang Minh, Hà Nội</div>
-      <h2>Bảng Điều Khiển Giáo Viên</h2>
-      <p class="muted small">Giáo viên phụ trách: <strong>Lê Thị Kim Khuyên</strong> · Theo dõi toàn bộ quá trình kiểm tra đầu vào, lỗi sai phổ biến, lộ trình tiến bộ của từng học sinh và xuất báo cáo Excel/CSV.</p>
-      <form id="teacherLoginForm" class="form-stack">
-        <label>
-          <span>Mã PIN Giáo viên (mặc định: <code>giaovien8</code>)</span>
-          <input id="teacherPinInput" type="password" value="giaovien8" required />
-        </label>
-        <button class="btn btn-primary btn-lg" type="submit">Mở Bảng Điều Khiển</button>
-      </form>
-      <p id="teacherAuthError" class="error-text hidden"></p>
-    </section>
+  <!-- PROFILE & GEMINI API KEY DIALOG -->
+  <div class="overlay" id="settings">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">Hồ sơ học tập &amp; Gemini AI</h2>
+      <p>THCS Trưng Vương, Quang Minh, Hà Nội · Tác giả: <strong>Lê Thị Kim Khuyên</strong></p>
 
-    <!-- TEACHER CONTENT -->
-    <section id="teacherDashboardContent" class="teacher-dashboard hidden">
-      <div class="teacher-toolbar">
+      <label for="nameInput">Họ và tên học sinh *</label>
+      <input id="nameInput" placeholder="Ví dụ: Nguyễn Minh Anh" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div>
-          <div class="topic-kicker">THCS Trưng Vương, Quang Minh, Hà Nội · Tác giả: Lê Thị Kim Khuyên</div>
-          <h2>Theo Dõi Quá Trình Học Tập Toán 8 KNTT</h2>
-          <p class="muted small">Dữ liệu cập nhật thời gian thực từ mọi phiên kiểm tra trình độ và luyện tập của học sinh.</p>
+          <label for="classInput">Lớp *</label>
+          <input id="classInput" placeholder="8A1" />
         </div>
-        <div class="toolbar-btns">
-          <button id="btnRefreshTeacher" class="btn btn-outline" type="button">Làm mới dữ liệu</button>
-          <button id="btnOpenSettings" class="btn btn-outline" type="button">Cài đặt AI &amp; PIN</button>
-          <a id="btnExportCsv" class="btn btn-accent" href="#" download="bao_cao_toan8_kntt.csv">Xuất báo cáo Excel (CSV)</a>
-        </div>
-      </div>
-
-      <!-- KPI CARDS -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Tổng số học sinh</div>
-          <div id="kpiStudents" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Bài kiểm tra đầu vào</div>
-          <div id="kpiDiagnostics" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Tổng lượt làm bài</div>
-          <div id="kpiAttempts" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Tỉ lệ chính xác chung</div>
-          <div id="kpiAccuracy" class="kpi-value">0%</div>
-        </div>
-      </div>
-
-      <!-- CHARTS ROW -->
-      <div class="charts-grid">
-        <div class="panel chart-card">
-          <h3>Phân bố trình độ học sinh (Mức 1 → 4)</h3>
-          <canvas id="levelChart" height="190"></canvas>
-        </div>
-        <div class="panel chart-card">
-          <h3>Top lỗi sai phổ biến nhất của lớp</h3>
-          <canvas id="errorChart" height="190"></canvas>
-        </div>
-      </div>
-
-      <!-- STUDENTS TABLE -->
-      <div class="panel table-card">
-        <div class="table-head">
-          <h3>Danh sách theo dõi từng học sinh</h3>
-          <input id="teacherSearchInput" type="search" placeholder="Tìm theo tên, mã HS hoặc lớp..." />
-        </div>
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Mã HS</th>
-                <th>Họ tên</th>
-                <th>Lớp</th>
-                <th>Số chuyên đề</th>
-                <th>Test đầu vào</th>
-                <th>Mức TB</th>
-                <th>Số câu / Đúng</th>
-                <th>Lỗi sai hay gặp nhất</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="teacherStudentsBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TOPIC MASTERY TABLE -->
-      <div class="panel table-card">
-        <div class="table-head">
-          <h3>Thống kê theo từng dạng toán Toán 8 KNTT</h3>
-        </div>
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Chương</th>
-                <th>Dạng toán</th>
-                <th>Số HS tham gia</th>
-                <th>Tổng lượt giải</th>
-                <th>Tỉ lệ đúng</th>
-              </tr>
-            </thead>
-            <tbody id="teacherTopicsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- FOOTER ATTRIBUTION -->
-  <footer class="app-footer">
-    <span>Chatbot Gia Sư Toán 8 · Bộ sách Kết nối tri thức với cuộc sống</span>
-    <span>Tác giả: <strong>Lê Thị Kim Khuyên</strong> · Trường <strong>THCS Trưng Vương, Quang Minh, Hà Nội</strong></span>
-  </footer>
-
-  <!-- STUDENT DETAIL MODAL (TEACHER VIEW) -->
-  <div id="studentDetailModal" class="modal-backdrop hidden">
-    <div class="modal-card modal-wide">
-      <div class="modal-top">
         <div>
-          <h2 id="detailStudentTitle">Chi tiết học sinh</h2>
-          <p id="detailStudentSub" class="muted small"></p>
+          <label for="codeInput">Mã HS (tùy chọn)</label>
+          <input id="codeInput" placeholder="VD: 8A01" />
         </div>
-        <button id="closeDetailModal" class="btn btn-outline" type="button">Đóng</button>
       </div>
-      <div id="detailStudentBody" class="detail-body"></div>
+
+      <div class="quick-actions" style="margin-top:10px">
+        <span style="font-size:11px;color:var(--muted);align-self:center">Hồ sơ mẫu:</span>
+        <button type="button" class="chip" data-demo-code="8A01" data-demo-name="Nguyễn Minh Anh" data-demo-class="8A1">Minh Anh (8A1)</button>
+        <button type="button" class="chip" data-demo-code="8A02" data-demo-name="Trần Quốc Bảo" data-demo-class="8A1">Quốc Bảo (8A1)</button>
+      </div>
+
+      <div class="dialog-divider">
+        <div class="guide-box">
+          <strong>Cấu hình Gemini API Key</strong> (để AI chấm ảnh bài viết tay &amp; giải đáp tự do):<br />
+          1. Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.<br />
+          2. Dán mã <code>AIza...</code> vào ô dưới (hoặc cài biến <code>GEMINI_API_KEY</code> trên Vercel cho cả lớp).
+        </div>
+        <label for="geminiKeyInput">Gemini API Key</label>
+        <input id="geminiKeyInput" type="password" placeholder="Dán mã AIza... vào đây" autocomplete="off" />
+        <div class="main-actions" style="margin-top:8px">
+          <button class="btn small" type="button" id="btnVerifyGeminiKey">Kiểm tra kết nối Key</button>
+          <button class="btn small" type="button" id="btnClearGeminiKey">Xóa Key</button>
+        </div>
+        <p id="apiVerifyStatus" class="hidden" style="margin:6px 0 0;font-weight:700"></p>
+      </div>
+
+      <div id="teacherPinConfigBox" class="dialog-divider hidden">
+        <label for="newTeacherPinInput">Đổi mã PIN Giáo viên (tối thiểu 4 ký tự)</label>
+        <input id="newTeacherPinInput" type="text" placeholder="Để trống nếu không đổi" />
+      </div>
+
+      <div class="main-actions">
+        <button class="btn primary" type="button" id="btnSaveSettings">Lưu hồ sơ &amp; Cấu hình</button>
+        <button class="btn" type="button" id="btnCloseSettings">Đóng</button>
+      </div>
     </div>
   </div>
 
-  <!-- CAMERA CAPTURE MODAL -->
-  <div id="cameraModal" class="modal-backdrop hidden">
-    <div class="modal-card modal-camera">
-      <div class="modal-top">
-        <div>
-          <h3>Chụp ảnh bài làm Toán 8</h3>
-          <p class="muted small">Đưa trang vở vào khung hình rõ nét rồi bấm Chụp ảnh</p>
-        </div>
-        <button id="closeCameraModal" class="btn btn-outline" type="button">Đóng</button>
-      </div>
-      <div class="camera-viewport">
+  <!-- CAMERA CAPTURE DIALOG -->
+  <div class="overlay" id="cameraModal">
+    <div class="dialog">
+      <h2>Chụp ảnh bài làm Toán 8</h2>
+      <p>Đưa trang vở vào khung hình rõ nét rồi bấm Chụp ảnh.</p>
+      <div class="camera-box">
         <video id="cameraVideo" autoplay playsinline muted></video>
       </div>
-      <div class="camera-actions">
-        <button id="btnSwitchToFile" class="btn btn-outline" type="button">Chọn ảnh từ máy</button>
-        <button id="btnSnapPhoto" class="btn btn-primary" type="button">Chụp &amp; đính kèm ảnh</button>
+      <div class="main-actions">
+        <button class="btn" type="button" id="btnSwitchToFile">Chọn ảnh từ máy</button>
+        <button class="btn primary" type="button" id="btnSnapPhoto">Chụp &amp; đính kèm</button>
+        <button class="btn" type="button" id="closeCameraModal">Đóng</button>
       </div>
     </div>
   </div>
 
-  <!-- GEMINI / SETTINGS MODAL -->
-  <div id="settingsModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-top">
-        <h3>Cấu hình Gemini API Key</h3>
-        <button id="closeSettingsModal" class="btn btn-outline" type="button">Đóng</button>
-      </div>
-      <div class="author-banner small" style="margin-bottom:12px">
-        <div><strong>Hướng dẫn lấy Gemini API Key miễn phí:</strong></div>
-        <div>1. Truy cập <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> và đăng nhập Google.</div>
-        <div>2. Bấm <strong>Create API key</strong>, sao chép mã bắt đầu bằng <code>AIza...</code> và dán vào ô dưới đây.</div>
-        <div class="muted" style="margin-top:4px"><em>Mẹo cho giáo viên dùng Vercel:</em> Đặt biến môi trường <code>GEMINI_API_KEY</code> trên Vercel để tất cả học sinh dùng AI tự động không cần tự nhập key.</div>
-      </div>
-      <form id="settingsForm" class="form-stack">
-        <label>
-          <span>Gemini API Key</span>
-          <input id="settingGeminiKey" type="password" placeholder="Dán mã AIza... vào đây" autocomplete="off" />
-        </label>
-        <div style="display:flex; gap:8px; flex-wrap:wrap">
-          <button id="btnVerifyGeminiKey" class="btn btn-outline" type="button">Kiểm tra kết nối Key</button>
-          <button id="btnClearGeminiKey" class="btn btn-outline" type="button">Xóa Key</button>
+  <!-- STUDENT DETAIL DIALOG (TEACHER VIEW) -->
+  <div class="overlay" id="studentDetailModal">
+    <div class="dialog dialog-wide">
+      <div class="head-row">
+        <div>
+          <h2 id="detailStudentTitle">Chi tiết học sinh</h2>
+          <p id="detailStudentSub" style="margin:0"></p>
         </div>
-        <div id="apiVerifyStatus" class="small hidden"></div>
-        <div id="teacherOnlySettings" class="hidden">
-          <label>
-            <span>Đổi mã PIN Giáo viên (tối thiểu 4 ký tự)</span>
-            <input id="settingNewPin" type="text" placeholder="Để trống nếu không đổi" />
-          </label>
-        </div>
-        <button class="btn btn-primary btn-lg" type="submit">Lưu &amp; Kích hoạt</button>
-      </form>
+        <button class="btn" type="button" id="closeDetailModal">Đóng</button>
+      </div>
+      <div id="detailStudentBody" style="margin-top:12px"></div>
     </div>
   </div>
+
+  <div class="toast" role="status" id="toast"></div>
 
   <script src="/app.js"></script>
   <script src="/teacher.js"></script>

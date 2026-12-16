@@ -12,14 +12,13 @@ const tEls = {
   authError: document.getElementById('teacherAuthError'),
   content: document.getElementById('teacherDashboardContent'),
   btnRefresh: document.getElementById('btnRefreshTeacher'),
-  btnOpenSettings: document.getElementById('btnOpenSettings'),
+  btnOpenSettings: document.getElementById('btnOpenTeacherSettings'),
   btnExportCsv: document.getElementById('btnExportCsv'),
-  kpiStudents: document.getElementById('kpiStudents'),
-  kpiDiagnostics: document.getElementById('kpiDiagnostics'),
-  kpiAttempts: document.getElementById('kpiAttempts'),
-  kpiAccuracy: document.getElementById('kpiAccuracy'),
-  studentsBody: document.getElementById('teacherStudentsBody'),
-  topicsBody: document.getElementById('teacherTopicsBody'),
+  countStudents: document.getElementById('countStudents'),
+  countTest: document.getElementById('countTest'),
+  avgScore: document.getElementById('avgScore'),
+  countAttempts: document.getElementById('countAttempts'),
+  rowsBody: document.getElementById('teacherRows'),
   searchInput: document.getElementById('teacherSearchInput'),
   detailModal: document.getElementById('studentDetailModal'),
   detailTitle: document.getElementById('detailStudentTitle'),
@@ -91,14 +90,13 @@ async function loadTeacherOverview() {
     tEls.content.classList.remove('hidden');
     tEls.btnExportCsv.href = `/api/teacher/export.csv?pin=${encodeURIComponent(window.TeacherState.pin)}`;
 
-    tEls.kpiStudents.textContent = data.summary.totalStudents;
-    tEls.kpiDiagnostics.textContent = data.summary.totalDiagnostics;
-    tEls.kpiAttempts.textContent = data.summary.totalAttempts;
-    tEls.kpiAccuracy.textContent = `${data.summary.avgAccuracy}%`;
+    tEls.countStudents.textContent = data.summary.totalStudents;
+    tEls.countTest.textContent = data.summary.totalDiagnostics;
+    tEls.avgScore.textContent = data.summary.totalAttempts ? `${data.summary.avgAccuracy}%` : '—';
+    tEls.countAttempts.textContent = data.summary.totalAttempts;
 
     renderTeacherCharts(data);
     renderStudentsTable(data.students);
-    renderTopicsTable(data.topicStats);
   } catch (err) {
     window.TeacherState.pin = '';
     sessionStorage.removeItem('math8_teacher_pin');
@@ -117,13 +115,13 @@ function renderTeacherCharts(data) {
   window.TeacherState.levelChart = new window.Chart(lvCtx, {
     type: 'bar',
     data: {
-      labels: ['Mức 1 (Cơ bản)', 'Mức 2 (TB)', 'Mức 3 (Khá)', 'Mức 4 (Giỏi)'],
+      labels: ['Cấp 1 (Nền tảng)', 'Cấp 2 (Thông hiểu)', 'Cấp 3 (Vận dụng)', 'Cấp 4 (Nâng cao)'],
       datasets: [
         {
           label: 'Số lượt chuyên đề',
           data: [data.levelDist[1] || 0, data.levelDist[2] || 0, data.levelDist[3] || 0, data.levelDist[4] || 0],
-          backgroundColor: ['#f59e0b', '#3b82f6', '#0d9488', '#16a34a'],
-          borderRadius: 8
+          backgroundColor: ['#f59e0b', '#3b82f6', '#087e91', '#24866f'],
+          borderRadius: 7
         }
       ]
     },
@@ -150,7 +148,7 @@ function renderTeacherCharts(data) {
         {
           label: 'Số lần mắc lỗi',
           data: topErrs.length ? topErrs.map((e) => e.count) : [0],
-          backgroundColor: '#ef4444',
+          backgroundColor: '#dd985d',
           borderRadius: 6
         }
       ]
@@ -172,41 +170,25 @@ function renderStudentsTable(students) {
       s.class_name.toLowerCase().includes(query)
   );
 
-  tEls.studentsBody.innerHTML = filtered
+  tEls.rowsBody.innerHTML = filtered
     .map(
       (s) => `
       <tr>
         <td><code>${esc(s.student_code)}</code></td>
-        <td><strong>${esc(s.name)}</strong> ${s.is_demo ? '<span class="badge badge-neutral">Mẫu</span>' : ''}</td>
+        <td><strong>${esc(s.name)}</strong></td>
         <td>${esc(s.class_name)}</td>
-        <td>${s.topicsStudied}</td>
         <td>${s.diagnosticsDone}</td>
-        <td>${s.avgLevel ? `<span class="lv-pill lv-${Math.round(s.avgLevel)}">Mức ${s.avgLevel}</span>` : '—'}</td>
-        <td>${s.totalAttempts} câu (${s.accuracy}%)</td>
-        <td>${s.mainError !== 'Chưa có' ? `<span class="tag-err">${esc(s.mainError)}</span>` : '<span class="muted">Không</span>'}</td>
-        <td><button type="button" class="btn btn-outline js-view-student" data-id="${s.id}">Xem chi tiết</button></td>
+        <td>${s.avgLevel ? `Cấp ${s.avgLevel}` : '—'}</td>
+        <td>${s.totalAttempts} (${s.accuracy}%)</td>
+        <td>${esc(s.mainError)}</td>
+        <td><button type="button" class="btn small js-view-student" data-id="${s.id}">Xem</button></td>
       </tr>`
     )
     .join('');
 
-  tEls.studentsBody.querySelectorAll('.js-view-student').forEach((btn) => {
+  tEls.rowsBody.querySelectorAll('.js-view-student').forEach((btn) => {
     btn.addEventListener('click', () => openStudentDetail(Number(btn.dataset.id)));
   });
-}
-
-function renderTopicsTable(topicStats) {
-  tEls.topicsBody.innerHTML = topicStats
-    .map(
-      (t) => `
-      <tr>
-        <td><strong>${esc(t.chapterCode)}</strong></td>
-        <td>${esc(t.name)}</td>
-        <td>${t.studentsCount}</td>
-        <td>${t.attemptsCount}</td>
-        <td>${t.attemptsCount > 0 ? `<strong>${t.accuracy}%</strong>` : '<span class="muted">Chưa có</span>'}</td>
-      </tr>`
-    )
-    .join('');
 }
 
 async function openStudentDetail(studentId) {
@@ -219,36 +201,26 @@ async function openStudentDetail(studentId) {
   ).toLocaleString('vi-VN')}`;
 
   tEls.detailBody.innerHTML = `
-    <div>
-      <h3>1. Tiến độ &amp; Lộ trình theo từng dạng toán</h3>
+    <div style="margin-bottom:14px">
+      <h3 style="margin:0 0 8px;font-size:15px">1. Tiến độ &amp; Lộ trình theo từng dạng toán</h3>
       ${
         progress.length === 0
-          ? '<p class="muted small">Học sinh chưa làm bài ở chuyên đề nào.</p>'
+          ? '<p>Học sinh chưa làm bài ở chuyên đề nào.</p>'
           : progress
               .map(
                 (p) => `
-        <div class="quiz-card" style="margin-bottom:10px">
-          <div class="quiz-meta">
+        <div class="quiz-card">
+          <div class="quiz-title">
             <span>${esc(p.chapterCode)} · ${esc(p.topicName)}</span>
-            <span class="lv-pill lv-${p.current_level}">${esc(p.levelName)}</span>
+            <span>${esc(p.levelName)}</span>
           </div>
-          <div class="small">
+          <div style="font-size:12px;margin-top:4px">
             Đầu vào: <strong>${p.diagnostic_done ? `${p.diagnostic_score}/${p.diagnostic_total}` : 'Chưa làm'}</strong> ·
             Luyện tập: <strong>${p.correct_attempts}/${p.total_attempts} câu đúng</strong>
           </div>
           <div style="margin-top:6px">
             ${Object.entries(p.errorCounts || {})
-              .map(([k, v]) => `<span class="tag-err">${esc(k)} (${v})</span>`)
-              .join(' ')}
-          </div>
-          <div style="margin-top:8px; display:grid; gap:4px">
-            ${(p.roadmap || [])
-              .map(
-                (r) =>
-                  `<div class="small">${r.status === 'done' ? '✓' : r.status === 'in_progress' ? '▶' : '○'} <strong>${esc(
-                    r.title
-                  )}</strong>: ${esc(r.detail)}</div>`
-              )
+              .map(([k, v]) => `<div class="error-item">${esc(k)} (${v} lần)</div>`)
               .join('')}
           </div>
         </div>`
@@ -257,22 +229,22 @@ async function openStudentDetail(studentId) {
       }
     </div>
 
-    <div>
-      <h3>2. Nhận xét &amp; Dặn dò của Giáo viên</h3>
-      <form id="teacherNoteForm" class="chat-composer" style="margin-bottom:10px">
-        <input id="teacherNoteInput" type="text" placeholder="Nhập nhận xét hoặc bài tập giao thêm cho học sinh..." required />
-        <button class="btn btn-primary" type="submit">Gửi nhận xét</button>
+    <div style="margin-bottom:14px">
+      <h3 style="margin:0 0 8px;font-size:15px">2. Nhận xét của Giáo viên</h3>
+      <form id="teacherNoteForm" style="display:flex;gap:8px;margin-bottom:8px">
+        <input id="teacherNoteInput" type="text" placeholder="Nhập nhận xét cho học sinh..." required />
+        <button class="btn primary" type="submit" style="flex:none">Gửi nhận xét</button>
       </form>
-      <div id="detailNotesList" class="notes-box">
+      <div id="detailNotesList">
         ${
           notes.length === 0
-            ? '<p class="muted small">Chưa có nhận xét nào.</p>'
+            ? '<p>Chưa có nhận xét nào.</p>'
             : notes
                 .map(
                   (n) =>
-                    `<div class="note-item">${esc(n.note)} <span class="muted small">(${new Date(
+                    `<div class="teacher-note-item">${esc(n.note)} <small style="color:var(--muted)">(${new Date(
                       n.created_at
-                    ).toLocaleString('vi-VN')})</span></div>`
+                    ).toLocaleString('vi-VN')})</small></div>`
                 )
                 .join('')
         }
@@ -280,16 +252,16 @@ async function openStudentDetail(studentId) {
     </div>
 
     <div>
-      <h3>3. Lịch sử làm bài gần nhất (${attempts.length} lượt)</h3>
-      <div class="table-scroll">
-        <table class="data-table">
+      <h3 style="margin:0 0 8px;font-size:15px">3. Lịch sử làm bài gần nhất (${attempts.length} lượt)</h3>
+      <div style="overflow:auto">
+        <table class="results-table">
           <thead>
             <tr>
               <th>Chế độ</th>
               <th>Mức</th>
               <th>Câu hỏi</th>
               <th>HS trả lời</th>
-              <th>Kết quả / Lỗi sai</th>
+              <th>Kết quả</th>
             </tr>
           </thead>
           <tbody>
@@ -298,10 +270,10 @@ async function openStudentDetail(studentId) {
                 (a) => `
               <tr>
                 <td>${a.mode === 'diagnostic' ? 'Test đầu vào' : 'Luyện tập'}</td>
-                <td>Mức ${a.level}</td>
+                <td>Cấp ${a.level}</td>
                 <td>${esc(a.question_prompt)}</td>
                 <td>${esc(a.student_answer)}</td>
-                <td>${a.is_correct ? '<span class="tag-ok">Đúng</span>' : `<span class="tag-err">${esc(a.error_tag)}</span>`}</td>
+                <td>${a.is_correct ? '<strong style="color:#15803d">Đúng</strong>' : `<span style="color:#c2410c">${esc(a.error_tag)}</span>`}</td>
               </tr>`
               )
               .join('')}
@@ -334,18 +306,18 @@ async function openStudentDetail(studentId) {
     document.getElementById('detailNotesList').innerHTML = res.notes
       .map(
         (n) =>
-          `<div class="note-item">${esc(n.note)} <span class="muted small">(${new Date(
+          `<div class="teacher-note-item">${esc(n.note)} <small style="color:var(--muted)">(${new Date(
             n.created_at
-          ).toLocaleString('vi-VN')})</span></div>`
+          ).toLocaleString('vi-VN')})</small></div>`
       )
       .join('');
   });
 
-  tEls.detailModal.classList.remove('hidden');
+  tEls.detailModal.classList.add('open');
 }
 
 tEls.closeDetailModal.addEventListener('click', () => {
-  tEls.detailModal.classList.add('hidden');
+  tEls.detailModal.classList.remove('open');
 });
 
 tEls.searchInput.addEventListener('input', () => {
@@ -358,11 +330,10 @@ tEls.btnRefresh.addEventListener('click', loadTeacherOverview);
 
 tEls.btnOpenSettings.addEventListener('click', async () => {
   const s = await teacherFetch('/api/teacher/settings');
-  document.getElementById('teacherOnlySettings').classList.remove('hidden');
-  document.getElementById('settingGeminiKey').value = '';
-  document.getElementById('settingGeminiKey').placeholder = s.hasGeminiKey
+  if (typeof window.openSettings === 'function') {
+    window.openSettings(true);
+  }
+  document.getElementById('geminiKeyInput').placeholder = s.hasGeminiKey
     ? `Đã lưu key (${s.geminiKeyMasked}) - nhập mới để thay`
-    : 'AIza...';
-  document.getElementById('settingNewPin').value = '';
-  document.getElementById('settingsModal').classList.remove('hidden');
+    : 'Dán mã AIza... vào đây';
 });
