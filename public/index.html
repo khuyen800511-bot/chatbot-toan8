@@ -36,7 +36,7 @@
     </div>
 
     <div class="topbar-actions">
-      <div id="aiStatusPill" class="pill pill-muted">Chế độ Offline + Ngân hàng chuẩn</div>
+      <button id="aiStatusPill" class="pill pill-muted pill-btn" type="button" title="Bấm để nhập hoặc kiểm tra Gemini API Key">Chưa có Gemini Key · Bấm để nhập</button>
       <div class="mode-tabs" role="tablist">
         <button id="tabStudentBtn" class="mode-tab active" type="button">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -406,22 +406,32 @@
   <div id="settingsModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-top">
-        <h3>Cấu hình AI &amp; Hệ thống</h3>
+        <h3>Cấu hình Gemini API Key</h3>
         <button id="closeSettingsModal" class="btn btn-outline" type="button">Đóng</button>
+      </div>
+      <div class="author-banner small" style="margin-bottom:12px">
+        <div><strong>Hướng dẫn lấy Gemini API Key miễn phí:</strong></div>
+        <div>1. Truy cập <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> và đăng nhập Google.</div>
+        <div>2. Bấm <strong>Create API key</strong>, sao chép mã bắt đầu bằng <code>AIza...</code> và dán vào ô dưới đây.</div>
+        <div class="muted" style="margin-top:4px"><em>Mẹo cho giáo viên dùng Vercel:</em> Đặt biến môi trường <code>GEMINI_API_KEY</code> trên Vercel để tất cả học sinh dùng AI tự động không cần tự nhập key.</div>
       </div>
       <form id="settingsForm" class="form-stack">
         <label>
-          <span>Gemini API Key (tùy chọn — để AI chấm &amp; giải thích tự do)</span>
-          <input id="settingGeminiKey" type="password" placeholder="AIza..." />
+          <span>Gemini API Key</span>
+          <input id="settingGeminiKey" type="password" placeholder="Dán mã AIza... vào đây" autocomplete="off" />
         </label>
-        <p class="muted small">Nếu để trống, chatbot vẫn hoạt động đầy đủ với ngân hàng phân tích lỗi sai chuẩn Toán 8 KNTT.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button id="btnVerifyGeminiKey" class="btn btn-outline" type="button">Kiểm tra kết nối Key</button>
+          <button id="btnClearGeminiKey" class="btn btn-outline" type="button">Xóa Key</button>
+        </div>
+        <div id="apiVerifyStatus" class="small hidden"></div>
         <div id="teacherOnlySettings" class="hidden">
           <label>
             <span>Đổi mã PIN Giáo viên (tối thiểu 4 ký tự)</span>
             <input id="settingNewPin" type="text" placeholder="Để trống nếu không đổi" />
           </label>
         </div>
-        <button class="btn btn-primary" type="submit">Lưu cấu hình</button>
+        <button class="btn btn-primary btn-lg" type="submit">Lưu &amp; Kích hoạt</button>
       </form>
     </div>
   </div>

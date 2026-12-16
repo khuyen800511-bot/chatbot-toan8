@@ -156,9 +156,9 @@ async function apiJson(url, options = {}) {
 function updateAiPill(serverAiEnabled) {
   const active = Boolean(serverAiEnabled || window.AppState.geminiKey);
   els.aiStatusPill.textContent = active
-    ? 'AI Gemini đã kích hoạt + Ngân hàng chuẩn'
-    : 'Chế độ Offline + Ngân hàng chuẩn';
-  els.aiStatusPill.className = `pill ${active ? 'pill-ai' : 'pill-muted'}`;
+    ? 'AI Gemini đã bật · Sẵn sàng chấm ảnh'
+    : 'Chưa có Gemini Key · Bấm để nhập';
+  els.aiStatusPill.className = `pill pill-btn ${active ? 'pill-ai' : 'pill-muted'}`;
 }
 
 async function initApp() {
@@ -829,7 +829,7 @@ async function sendChatMessage(text) {
       btn.type = 'button';
       btn.className = 'btn btn-primary';
       btn.style.marginTop = '10px';
-      btn.textContent = 'Nhập Gemini API Key để chấm ảnh';
+      btn.textContent = 'Nhập Gemini API Key ngay';
       btn.addEventListener('click', () => els.btnQuickApiKey.click());
       pending.bubble.appendChild(document.createElement('br'));
       pending.bubble.appendChild(btn);
@@ -968,10 +968,44 @@ els.tabTeacherBtn.addEventListener('click', () => {
 });
 
 // Quick API Key Modal
-els.btnQuickApiKey.addEventListener('click', () => {
+function openQuickApiKeyModal() {
   document.getElementById('teacherOnlySettings').classList.add('hidden');
+  document.getElementById('apiVerifyStatus').classList.add('hidden');
   els.settingGeminiKey.value = window.AppState.geminiKey || '';
   els.settingsModal.classList.remove('hidden');
+}
+
+els.btnQuickApiKey.addEventListener('click', openQuickApiKeyModal);
+els.aiStatusPill.addEventListener('click', openQuickApiKeyModal);
+
+document.getElementById('btnVerifyGeminiKey').addEventListener('click', async () => {
+  const key = els.settingGeminiKey.value.trim();
+  const statusEl = document.getElementById('apiVerifyStatus');
+  statusEl.classList.remove('hidden');
+  statusEl.style.color = '#334155';
+  statusEl.textContent = 'Đang kiểm tra kết nối tới Gemini AI...';
+  try {
+    const res = await apiJson('/api/ai/verify-key', {
+      method: 'POST',
+      body: JSON.stringify({ apiKey: key })
+    });
+    statusEl.style.color = '#15803d';
+    statusEl.textContent = `✓ ${res.message}`;
+  } catch (err) {
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = `✗ ${err.message}`;
+  }
+});
+
+document.getElementById('btnClearGeminiKey').addEventListener('click', () => {
+  els.settingGeminiKey.value = '';
+  window.AppState.geminiKey = '';
+  localStorage.removeItem('math8_gemini_key');
+  const statusEl = document.getElementById('apiVerifyStatus');
+  statusEl.classList.remove('hidden');
+  statusEl.style.color = '#64748b';
+  statusEl.textContent = 'Đã xóa Gemini API Key khỏi trình duyệt.';
+  updateAiPill(false);
 });
 
 els.closeSettingsModal.addEventListener('click', () => {

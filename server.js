@@ -16,7 +16,7 @@ const {
   updateAdaptiveState,
   selectNextAdaptiveQuestion
 } = require('./src/adaptiveEngine');
-const { generateErrorAnalysis, generateChatReply } = require('./src/aiTutor');
+const { verifyGeminiKey, generateErrorAnalysis, generateChatReply } = require('./src/aiTutor');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -464,6 +464,15 @@ app.post('/api/chat', async (req, res) => {
   store.touchStudentActive(studentId, replyTime);
 
   res.json({ reply, usedAi, needsApiKey: Boolean(needsApiKey) });
+});
+
+app.post('/api/ai/verify-key', async (req, res) => {
+  const key = String(req.body?.apiKey || '').trim();
+  const result = await verifyGeminiKey(key);
+  if (!result.ok) {
+    return res.status(400).json(result);
+  }
+  res.json({ ok: true, message: 'Kết nối Gemini AI thành công!' });
 });
 
 // ==================== TEACHER DASHBOARD ====================

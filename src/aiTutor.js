@@ -35,6 +35,39 @@ async function callGemini(parts, apiKey, maxOutputTokens = 900) {
   }
 }
 
+async function verifyGeminiKey(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) {
+    return { ok: false, error: 'Vui lòng nhập Gemini API Key.' };
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+    key
+  )}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: 'Trả lời ngắn: OK' }] }],
+        generationConfig: { maxOutputTokens: 10 }
+      })
+    });
+    if (res.ok) {
+      return { ok: true };
+    }
+    const errBody = await res.json().catch(() => ({}));
+    const msg = errBody?.error?.message || `HTTP ${res.status}`;
+    return { ok: false, error: `Key không hợp lệ hoặc bị giới hạn (${msg}).` };
+  } catch (err) {
+    return { ok: false, error: 'Không kết nối được tới máy chủ Gemini.' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function generateErrorAnalysis({ question, studentAnswer, evaluation, topicId, customKey }) {
   const apiKey = customKey || getSetting('gemini_api_key');
   if (!apiKey) {
@@ -150,10 +183,14 @@ Hãy xem kỹ ảnh bài làm (có thể là ảnh chụp vở viết tay hoặc
   }
 
   if (!apiKey) {
+    const isStandardQuickCmd =
+      message.toLowerCase().includes('công thức') ||
+      message.toLowerCase().includes('lộ trình') ||
+      message.toLowerCase().includes('gợi ý');
     return {
       reply: buildOfflineTutorReply({ message, topicId, progress, recentMistakes }),
       usedAi: false,
-      needsApiKey: false
+      needsApiKey: !isStandardQuickCmd
     };
   }
 
@@ -181,6 +218,7 @@ Hãy trả lời thân thiện, sư phạm, đúng chuẩn Toán 8 Kết nối t
 }
 
 module.exports = {
+  verifyGeminiKey,
   generateErrorAnalysis,
   generateChatReply
 };
