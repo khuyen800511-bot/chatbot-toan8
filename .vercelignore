@@ -1,0 +1,6 @@
+*.pdf
+.agent.zip
+data/
+START_CHATBOT.bat
+.git/
+node_modules/

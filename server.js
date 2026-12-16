@@ -1,6 +1,6 @@
 const path = require('path');
 const express = require('express');
-const { db, getSetting, setSetting } = require('./src/db');
+const store = require('./src/db');
 const { CURRICULUM, getAllTopics, getTopicById } = require('./src/curriculum');
 const {
   ALL_QUESTIONS,
@@ -24,6 +24,14 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+function safeJsonParse(str, fallback) {
+  try {
+    return JSON.parse(str);
+  } catch {
+    return fallback;
+  }
+}
+
 function sanitizeQuestion(q) {
   return {
     id: q.id,
@@ -39,7 +47,7 @@ function sanitizeQuestion(q) {
 }
 
 function getStudentProgressMap(studentId) {
-  const rows = db.prepare('SELECT * FROM topic_progress WHERE student_id = ?').all(studentId);
+  const rows = store.getTopicProgressRows(studentId);
   const map = {};
   for (const r of rows) {
     map[r.topic_id] = {
@@ -51,39 +59,20 @@ function getStudentProgressMap(studentId) {
   return map;
 }
 
-function safeJsonParse(str, fallback) {
-  try {
-    return JSON.parse(str);
-  } catch {
-    return fallback;
-  }
-}
-
-function getRecentMistakeTags(studentId, topicId) {
-  const rows = topicId
-    ? db
-        .prepare(
-          "SELECT error_tag FROM attempts WHERE student_id = ? AND topic_id = ? AND is_correct = 0 AND error_tag != '' ORDER BY id DESC LIMIT 10"
-        )
-        .all(studentId, topicId)
-    : db
-        .prepare(
-          "SELECT error_tag FROM attempts WHERE student_id = ? AND is_correct = 0 AND error_tag != '' ORDER BY id DESC LIMIT 10"
-        )
-        .all(studentId);
-  return [...new Set(rows.map((r) => r.error_tag))];
-}
-
 function requireTeacher(req, res, next) {
   const pin = req.headers['x-teacher-pin'] || req.query.pin || '';
-  const validPin = getSetting('teacher_pin');
+  const validPin = store.getSetting('teacher_pin');
   if (!pin || pin !== validPin) {
     return res.status(401).json({ error: 'Mã PIN giáo viên không đúng hoặc chưa đăng nhập.' });
   }
   next();
 }
 
-// ==================== CURRICULUM ====================
+// ==================== HEALTH & CURRICULUM ====================
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, sqlite: store.isSqliteActive, vercel: Boolean(process.env.VERCEL) });
+});
+
 app.get('/api/curriculum', (req, res) => {
   const counts = {};
   for (const t of getAllTopics()) {
@@ -94,7 +83,7 @@ app.get('/api/curriculum', (req, res) => {
     levelNames: LEVEL_NAMES,
     questionCounts: counts,
     totalQuestions: ALL_QUESTIONS.length,
-    aiEnabled: Boolean(getSetting('gemini_api_key'))
+    aiEnabled: Boolean(store.getSetting('gemini_api_key'))
   });
 });
 
@@ -118,24 +107,7 @@ app.post('/api/student/login', (req, res) => {
   }
 
   const now = new Date().toISOString();
-  let student = db.prepare('SELECT * FROM students WHERE student_code = ?').get(studentCode);
-
-  if (student) {
-    db.prepare('UPDATE students SET name = ?, class_name = ?, last_active_at = ? WHERE id = ?').run(
-      name,
-      className,
-      now,
-      student.id
-    );
-    student = db.prepare('SELECT * FROM students WHERE id = ?').get(student.id);
-  } else {
-    const info = db
-      .prepare(
-        'INSERT INTO students (student_code, name, class_name, is_demo, created_at, last_active_at) VALUES (?, ?, ?, 0, ?, ?)'
-      )
-      .run(studentCode, name, className, now, now);
-    student = db.prepare('SELECT * FROM students WHERE id = ?').get(info.lastInsertRowid);
-  }
+  const student = store.upsertStudent({ studentCode, name, className, now });
 
   res.json({
     student,
@@ -145,24 +117,16 @@ app.post('/api/student/login', (req, res) => {
 
 app.get('/api/student/:id/progress', (req, res) => {
   const studentId = Number(req.params.id);
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = store.getStudentById(studentId);
   if (!student) {
     return res.status(404).json({ error: 'Không tìm thấy học sinh.' });
   }
 
-  const recentAttempts = db
-    .prepare('SELECT * FROM attempts WHERE student_id = ? ORDER BY id DESC LIMIT 25')
-    .all(studentId);
-
-  const teacherNotes = db
-    .prepare('SELECT * FROM teacher_notes WHERE student_id = ? ORDER BY id DESC LIMIT 10')
-    .all(studentId);
-
   res.json({
     student,
     progressByTopic: getStudentProgressMap(studentId),
-    recentAttempts,
-    teacherNotes
+    recentAttempts: store.getAttemptsByStudent(studentId, 25),
+    teacherNotes: store.getTeacherNotes(studentId, 10)
   });
 });
 
@@ -175,10 +139,7 @@ app.post('/api/diagnostic/start', (req, res) => {
   }
 
   const questions = buildDiagnosticSet(topicId).map(sanitizeQuestion);
-  res.json({
-    topic,
-    questions
-  });
+  res.json({ topic, questions });
 });
 
 app.post('/api/diagnostic/submit', async (req, res) => {
@@ -187,7 +148,7 @@ app.post('/api/diagnostic/submit', async (req, res) => {
   const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
   const customKey = String(req.body?.geminiKey || '').trim();
 
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = store.getStudentById(studentId);
   const topic = getTopicById(topicId);
   if (!student || !topic) {
     return res.status(400).json({ error: 'Thiếu thông tin học sinh hoặc dạng toán.' });
@@ -204,7 +165,7 @@ app.post('/api/diagnostic/submit', async (req, res) => {
     if (!q) continue;
     const evaluation = evaluateAnswer(q, item.answer);
     let aiFeedback = evaluation.feedback;
-    if (!evaluation.isCorrect && (customKey || getSetting('gemini_api_key'))) {
+    if (!evaluation.isCorrect && (customKey || store.getSetting('gemini_api_key'))) {
       aiFeedback = await generateErrorAnalysis({
         question: q,
         studentAnswer: item.answer,
@@ -214,24 +175,20 @@ app.post('/api/diagnostic/submit', async (req, res) => {
       });
     }
 
-    db.prepare(
-      `INSERT INTO attempts (
-        student_id, topic_id, mode, question_id, level, question_prompt,
-        student_answer, correct_answer, is_correct, error_tag, ai_feedback, created_at
-      ) VALUES (?, ?, 'diagnostic', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      studentId,
-      topicId,
-      q.id,
-      q.level,
-      q.prompt,
-      String(item.answer ?? ''),
-      q.correctAnswer,
-      evaluation.isCorrect ? 1 : 0,
-      evaluation.errorTag,
-      aiFeedback,
-      now
-    );
+    store.insertAttempt({
+      student_id: studentId,
+      topic_id: topicId,
+      mode: 'diagnostic',
+      question_id: q.id,
+      level: q.level,
+      question_prompt: q.prompt,
+      student_answer: String(item.answer ?? ''),
+      correct_answer: q.correctAnswer,
+      is_correct: evaluation.isCorrect ? 1 : 0,
+      error_tag: evaluation.errorTag,
+      ai_feedback: aiFeedback,
+      created_at: now
+    });
 
     detailedResults.push({
       questionId: q.id,
@@ -248,9 +205,7 @@ app.post('/api/diagnostic/submit', async (req, res) => {
   }
 
   const placement = computeDiagnosticPlacement(detailedResults);
-  const existing = db
-    .prepare('SELECT * FROM topic_progress WHERE student_id = ? AND topic_id = ?')
-    .get(studentId, topicId);
+  const existing = store.getTopicProgress(studentId, topicId);
 
   const prevErrors = existing ? safeJsonParse(existing.error_counts_json, {}) : {};
   const mergedErrors = { ...prevErrors };
@@ -265,36 +220,22 @@ app.post('/api/diagnostic/submit', async (req, res) => {
     correctAttempts
   });
 
-  db.prepare(
-    `INSERT INTO topic_progress (
-      student_id, topic_id, diagnostic_done, diagnostic_score, diagnostic_total,
-      current_level, streak, total_attempts, correct_attempts, error_counts_json, roadmap_json, updated_at
-    ) VALUES (?, ?, 1, ?, ?, ?, 0, ?, ?, ?, ?, ?)
-    ON CONFLICT(student_id, topic_id) DO UPDATE SET
-      diagnostic_done = 1,
-      diagnostic_score = excluded.diagnostic_score,
-      diagnostic_total = excluded.diagnostic_total,
-      current_level = excluded.current_level,
-      streak = 0,
-      total_attempts = excluded.total_attempts,
-      correct_attempts = excluded.correct_attempts,
-      error_counts_json = excluded.error_counts_json,
-      roadmap_json = excluded.roadmap_json,
-      updated_at = excluded.updated_at`
-  ).run(
-    studentId,
-    topicId,
-    placement.score,
-    placement.total,
-    placement.initialLevel,
-    totalAttempts,
-    correctAttempts,
-    JSON.stringify(mergedErrors),
-    JSON.stringify(roadmap),
-    now
-  );
+  store.upsertTopicProgress({
+    student_id: studentId,
+    topic_id: topicId,
+    diagnostic_done: 1,
+    diagnostic_score: placement.score,
+    diagnostic_total: placement.total,
+    current_level: placement.initialLevel,
+    streak: 0,
+    total_attempts: totalAttempts,
+    correct_attempts: correctAttempts,
+    error_counts_json: JSON.stringify(mergedErrors),
+    roadmap_json: JSON.stringify(roadmap),
+    updated_at: now
+  });
 
-  db.prepare('UPDATE students SET last_active_at = ? WHERE id = ?').run(now, studentId);
+  store.touchStudentActive(studentId, now);
 
   const mistakeList = Object.entries(placement.errorCounts)
     .map(([tag, c]) => `${tag} (${c} lần)`)
@@ -302,9 +243,14 @@ app.post('/api/diagnostic/submit', async (req, res) => {
   const summaryMsg = `Đã hoàn thành bài kiểm tra trình độ **${topic.name}**: **${placement.score}/${placement.total}** câu đúng — Xếp trình độ **${LEVEL_NAMES[placement.initialLevel]}**. ${
     mistakeList ? `Lỗi sai cần chú ý: ${mistakeList}.` : 'Không phát hiện lỗi sai hệ thống.'
   }`;
-  db.prepare(
-    'INSERT INTO chat_messages (student_id, topic_id, role, content, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(studentId, topicId, 'bot', summaryMsg, JSON.stringify({ type: 'diagnostic_summary' }), now);
+  store.insertChatMessage({
+    student_id: studentId,
+    topic_id: topicId,
+    role: 'bot',
+    content: summaryMsg,
+    meta_json: JSON.stringify({ type: 'diagnostic_summary' }),
+    created_at: now
+  });
 
   res.json({
     placement: {
@@ -328,21 +274,13 @@ app.post('/api/practice/next', (req, res) => {
     return res.status(404).json({ error: 'Không tìm thấy dạng toán.' });
   }
 
-  const prog = db
-    .prepare('SELECT * FROM topic_progress WHERE student_id = ? AND topic_id = ?')
-    .get(studentId, topicId);
+  const prog = store.getTopicProgress(studentId, topicId);
+  const targetLevel =
+    preferredLevel && preferredLevel >= 1 && preferredLevel <= 4
+      ? preferredLevel
+      : prog?.current_level || 1;
 
-  const targetLevel = preferredLevel && preferredLevel >= 1 && preferredLevel <= 4
-    ? preferredLevel
-    : prog?.current_level || 1;
-
-  const recentIds = db
-    .prepare(
-      'SELECT question_id FROM attempts WHERE student_id = ? AND topic_id = ? ORDER BY id DESC LIMIT 12'
-    )
-    .all(studentId, topicId)
-    .map((r) => r.question_id);
-
+  const recentIds = store.getRecentAttemptQuestionIds(studentId, topicId, 12);
   const topicQuestions = getQuestionsByTopic(topicId);
   const question = selectNextAdaptiveQuestion(topicQuestions, targetLevel, recentIds);
 
@@ -365,7 +303,7 @@ app.post('/api/practice/submit', async (req, res) => {
   const answer = String(req.body?.answer ?? '');
   const customKey = String(req.body?.geminiKey || '').trim();
 
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = store.getStudentById(studentId);
   const q = getQuestionById(questionId);
   const topic = getTopicById(topicId);
   if (!student || !q || !topic) {
@@ -382,39 +320,37 @@ app.post('/api/practice/submit', async (req, res) => {
     customKey
   });
 
-  db.prepare(
-    `INSERT INTO attempts (
-      student_id, topic_id, mode, question_id, level, question_prompt,
-      student_answer, correct_answer, is_correct, error_tag, ai_feedback, created_at
-    ) VALUES (?, ?, 'practice', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    studentId,
-    topicId,
-    q.id,
-    q.level,
-    q.prompt,
-    answer,
-    q.correctAnswer,
-    evaluation.isCorrect ? 1 : 0,
-    evaluation.errorTag,
-    feedback,
-    now
-  );
+  store.insertAttempt({
+    student_id: studentId,
+    topic_id: topicId,
+    mode: 'practice',
+    question_id: q.id,
+    level: q.level,
+    question_prompt: q.prompt,
+    student_answer: answer,
+    correct_answer: q.correctAnswer,
+    is_correct: evaluation.isCorrect ? 1 : 0,
+    error_tag: evaluation.errorTag,
+    ai_feedback: feedback,
+    created_at: now
+  });
 
-  let prog = db
-    .prepare('SELECT * FROM topic_progress WHERE student_id = ? AND topic_id = ?')
-    .get(studentId, topicId);
-
+  let prog = store.getTopicProgress(studentId, topicId);
   if (!prog) {
-    db.prepare(
-      `INSERT INTO topic_progress (
-        student_id, topic_id, diagnostic_done, diagnostic_score, diagnostic_total,
-        current_level, streak, total_attempts, correct_attempts, error_counts_json, roadmap_json, updated_at
-      ) VALUES (?, ?, 0, 0, 0, ?, 0, 0, 0, '{}', '[]', ?)`
-    ).run(studentId, topicId, q.level, now);
-    prog = db
-      .prepare('SELECT * FROM topic_progress WHERE student_id = ? AND topic_id = ?')
-      .get(studentId, topicId);
+    prog = {
+      student_id: studentId,
+      topic_id: topicId,
+      diagnostic_done: 0,
+      diagnostic_score: 0,
+      diagnostic_total: 0,
+      current_level: q.level,
+      streak: 0,
+      total_attempts: 0,
+      correct_attempts: 0,
+      error_counts_json: '{}',
+      roadmap_json: '[]',
+      updated_at: now
+    };
   }
 
   const adaptive = updateAdaptiveState(prog, evaluation.isCorrect);
@@ -430,29 +366,22 @@ app.post('/api/practice/submit', async (req, res) => {
     correctAttempts
   });
 
-  db.prepare(
-    `UPDATE topic_progress SET
-      current_level = ?,
-      streak = ?,
-      total_attempts = ?,
-      correct_attempts = ?,
-      error_counts_json = ?,
-      roadmap_json = ?,
-      updated_at = ?
-     WHERE student_id = ? AND topic_id = ?`
-  ).run(
-    adaptive.level,
-    adaptive.streak,
-    totalAttempts,
-    correctAttempts,
-    JSON.stringify(errCounts),
-    JSON.stringify(roadmap),
-    now,
-    studentId,
-    topicId
-  );
+  store.upsertTopicProgress({
+    student_id: studentId,
+    topic_id: topicId,
+    diagnostic_done: prog.diagnostic_done || 0,
+    diagnostic_score: prog.diagnostic_score || 0,
+    diagnostic_total: prog.diagnostic_total || 0,
+    current_level: adaptive.level,
+    streak: adaptive.streak,
+    total_attempts: totalAttempts,
+    correct_attempts: correctAttempts,
+    error_counts_json: JSON.stringify(errCounts),
+    roadmap_json: JSON.stringify(roadmap),
+    updated_at: now
+  });
 
-  db.prepare('UPDATE students SET last_active_at = ? WHERE id = ?').run(now, studentId);
+  store.touchStudentActive(studentId, now);
 
   res.json({
     isCorrect: evaluation.isCorrect,
@@ -472,11 +401,7 @@ app.post('/api/practice/submit', async (req, res) => {
 // ==================== CHATBOT CONVERSATION ====================
 app.get('/api/chat/:studentId', (req, res) => {
   const studentId = Number(req.params.studentId);
-  const rows = db
-    .prepare('SELECT * FROM chat_messages WHERE student_id = ? ORDER BY id DESC LIMIT 40')
-    .all(studentId)
-    .reverse();
-  res.json({ messages: rows });
+  res.json({ messages: store.getChatMessages(studentId, 40) });
 });
 
 app.post('/api/chat', async (req, res) => {
@@ -489,20 +414,23 @@ app.post('/api/chat', async (req, res) => {
     return res.status(400).json({ error: 'Thiếu mã học sinh hoặc nội dung tin nhắn.' });
   }
 
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = store.getStudentById(studentId);
   if (!student) {
     return res.status(404).json({ error: 'Không tìm thấy học sinh.' });
   }
 
   const now = new Date().toISOString();
-  db.prepare(
-    'INSERT INTO chat_messages (student_id, topic_id, role, content, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(studentId, topicId, 'user', message, '{}', now);
+  store.insertChatMessage({
+    student_id: studentId,
+    topic_id: topicId,
+    role: 'user',
+    content: message,
+    meta_json: '{}',
+    created_at: now
+  });
 
-  const progress = topicId
-    ? db.prepare('SELECT * FROM topic_progress WHERE student_id = ? AND topic_id = ?').get(studentId, topicId)
-    : null;
-  const recentMistakes = getRecentMistakeTags(studentId, topicId || null);
+  const progress = topicId ? store.getTopicProgress(studentId, topicId) : null;
+  const recentMistakes = store.getRecentMistakeTags(studentId, topicId || null);
 
   const { reply, usedAi } = await generateChatReply({
     student,
@@ -514,11 +442,16 @@ app.post('/api/chat', async (req, res) => {
   });
 
   const replyTime = new Date().toISOString();
-  db.prepare(
-    'INSERT INTO chat_messages (student_id, topic_id, role, content, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(studentId, topicId, 'bot', reply, JSON.stringify({ usedAi }), replyTime);
+  store.insertChatMessage({
+    student_id: studentId,
+    topic_id: topicId,
+    role: 'bot',
+    content: reply,
+    meta_json: JSON.stringify({ usedAi }),
+    created_at: replyTime
+  });
 
-  db.prepare('UPDATE students SET last_active_at = ? WHERE id = ?').run(replyTime, studentId);
+  store.touchStudentActive(studentId, replyTime);
 
   res.json({ reply, usedAi });
 });
@@ -526,22 +459,21 @@ app.post('/api/chat', async (req, res) => {
 // ==================== TEACHER DASHBOARD ====================
 app.post('/api/teacher/login', (req, res) => {
   const pin = String(req.body?.pin || '').trim();
-  if (pin !== getSetting('teacher_pin')) {
+  if (pin !== store.getSetting('teacher_pin')) {
     return res.status(401).json({ error: 'Sai mã PIN giáo viên.' });
   }
   res.json({ ok: true });
 });
 
 app.get('/api/teacher/overview', requireTeacher, (req, res) => {
-  const students = db.prepare('SELECT * FROM students ORDER BY last_active_at DESC').all();
-  const allProg = db.prepare('SELECT * FROM topic_progress').all();
-  const allAttempts = db.prepare('SELECT * FROM attempts ORDER BY id DESC').all();
+  const students = store.listAllStudents('last_active');
+  const allProg = store.getAllTopicProgressRows();
+  const allAttempts = store.getAllAttempts();
 
   const totalAttempts = allAttempts.length;
   const correctAttempts = allAttempts.filter((a) => a.is_correct === 1).length;
   const avgAccuracy = totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 0;
 
-  // Common errors across class
   const errorMap = {};
   for (const a of allAttempts) {
     if (a.is_correct === 0 && a.error_tag) {
@@ -553,14 +485,12 @@ app.get('/api/teacher/overview', requireTeacher, (req, res) => {
     .slice(0, 8)
     .map(([tag, count]) => ({ tag, count }));
 
-  // Level distribution
   const levelDist = { 1: 0, 2: 0, 3: 0, 4: 0 };
   for (const p of allProg) {
     const lv = p.current_level || 1;
     levelDist[lv] = (levelDist[lv] || 0) + 1;
   }
 
-  // Enrich students
   const studentRows = students.map((s) => {
     const sProg = allProg.filter((p) => p.student_id === s.id);
     const sAttempts = allAttempts.filter((a) => a.student_id === s.id);
@@ -590,7 +520,6 @@ app.get('/api/teacher/overview', requireTeacher, (req, res) => {
     };
   });
 
-  // Topic stats
   const topicStats = getAllTopics().map((t) => {
     const tAttempts = allAttempts.filter((a) => a.topic_id === t.id);
     const tCorrect = tAttempts.filter((a) => a.is_correct === 1).length;
@@ -621,12 +550,12 @@ app.get('/api/teacher/overview', requireTeacher, (req, res) => {
 
 app.get('/api/teacher/students/:id', requireTeacher, (req, res) => {
   const studentId = Number(req.params.id);
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = store.getStudentById(studentId);
   if (!student) {
     return res.status(404).json({ error: 'Không tìm thấy học sinh.' });
   }
 
-  const progress = db.prepare('SELECT * FROM topic_progress WHERE student_id = ?').all(studentId).map((p) => {
+  const progress = store.getTopicProgressRows(studentId).map((p) => {
     const topic = getTopicById(p.topic_id);
     return {
       ...p,
@@ -638,15 +567,12 @@ app.get('/api/teacher/students/:id', requireTeacher, (req, res) => {
     };
   });
 
-  const attempts = db
-    .prepare('SELECT * FROM attempts WHERE student_id = ? ORDER BY id DESC LIMIT 60')
-    .all(studentId);
-
-  const notes = db
-    .prepare('SELECT * FROM teacher_notes WHERE student_id = ? ORDER BY id DESC')
-    .all(studentId);
-
-  res.json({ student, progress, attempts, notes });
+  res.json({
+    student,
+    progress,
+    attempts: store.getAttemptsByStudent(studentId, 60),
+    notes: store.getTeacherNotes(studentId, 50)
+  });
 });
 
 app.post('/api/teacher/students/:id/note', requireTeacher, (req, res) => {
@@ -656,19 +582,14 @@ app.post('/api/teacher/students/:id/note', requireTeacher, (req, res) => {
     return res.status(400).json({ error: 'Nội dung nhận xét không được để trống.' });
   }
   const now = new Date().toISOString();
-  db.prepare('INSERT INTO teacher_notes (student_id, note, created_at) VALUES (?, ?, ?)').run(
-    studentId,
-    note,
-    now
-  );
-  const notes = db.prepare('SELECT * FROM teacher_notes WHERE student_id = ? ORDER BY id DESC').all(studentId);
-  res.json({ notes });
+  store.insertTeacherNote(studentId, note, now);
+  res.json({ notes: store.getTeacherNotes(studentId, 50) });
 });
 
 app.get('/api/teacher/export.csv', requireTeacher, (req, res) => {
-  const students = db.prepare('SELECT * FROM students ORDER BY class_name, name').all();
-  const allProg = db.prepare('SELECT * FROM topic_progress').all();
-  const allAttempts = db.prepare('SELECT * FROM attempts').all();
+  const students = store.listAllStudents('class_name');
+  const allProg = store.getAllTopicProgressRows();
+  const allAttempts = store.getAllAttempts();
 
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [
@@ -724,7 +645,6 @@ app.get('/api/teacher/export.csv', requireTeacher, (req, res) => {
     }
   }
 
-  // UTF-8 BOM so Excel opens Vietnamese cleanly
   const csvContent = '\uFEFF' + lines.join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="bao_cao_toan8_kntt.csv"');
@@ -732,27 +652,31 @@ app.get('/api/teacher/export.csv', requireTeacher, (req, res) => {
 });
 
 app.get('/api/teacher/settings', requireTeacher, (req, res) => {
-  const key = getSetting('gemini_api_key');
+  const key = store.getSetting('gemini_api_key');
   res.json({
     hasGeminiKey: Boolean(key),
     geminiKeyMasked: key ? `${key.slice(0, 6)}...${key.slice(-4)}` : '',
-    teacherPin: getSetting('teacher_pin')
+    teacherPin: store.getSetting('teacher_pin')
   });
 });
 
 app.post('/api/teacher/settings', requireTeacher, (req, res) => {
   if (typeof req.body?.geminiApiKey === 'string') {
-    setSetting('gemini_api_key', req.body.geminiApiKey.trim());
+    store.setSetting('gemini_api_key', req.body.geminiApiKey.trim());
   }
   if (typeof req.body?.newTeacherPin === 'string' && req.body.newTeacherPin.trim().length >= 4) {
-    setSetting('teacher_pin', req.body.newTeacherPin.trim());
+    store.setSetting('teacher_pin', req.body.newTeacherPin.trim());
   }
   res.json({
     ok: true,
-    hasGeminiKey: Boolean(getSetting('gemini_api_key'))
+    hasGeminiKey: Boolean(store.getSetting('gemini_api_key'))
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Toan 8 KNTT Chatbot server dang chay tai: http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Toan 8 KNTT Chatbot server dang chay tai: http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

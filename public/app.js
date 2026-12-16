@@ -314,7 +314,20 @@ function refreshRightSidebar() {
 
 async function refreshStudentProgress() {
   if (!window.AppState.student) return;
-  const data = await apiJson(`/api/student/${window.AppState.student.id}/progress`);
+  let data;
+  try {
+    data = await apiJson(`/api/student/${window.AppState.student.id}/progress`);
+  } catch {
+    // Recover seamlessly if serverless instance restarted
+    const s = window.AppState.student;
+    const relogin = await apiJson('/api/student/login', {
+      method: 'POST',
+      body: JSON.stringify({ name: s.name, className: s.class_name, studentCode: s.student_code })
+    });
+    window.AppState.student = relogin.student;
+    localStorage.setItem('math8_student', JSON.stringify(relogin.student));
+    data = await apiJson(`/api/student/${relogin.student.id}/progress`);
+  }
   window.AppState.progressByTopic = data.progressByTopic;
   renderCurriculum();
   refreshRightSidebar();
